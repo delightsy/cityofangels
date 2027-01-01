@@ -15,3 +15,7 @@ Quase todo mundo abre o site no celular, em pé. Toda decisão parte daí; o com
 
 - Sem botões na tela. Clima misterioso e sombrio, superfícies lisas, sem madeira nem textura de pedra.
 - As páginas estão em branco de propósito: as criaturas serão definidas pela autora ou autor do projeto, uma a uma.
+
+## Vitrais
+
+`vitrais/*.jpg` são imagens originais geradas por IA (SDXL 1.0, via AI Horde), projetadas como luz por `js/vitral.js`. Cada janela tem uma cena religiosa e uma paleta diferentes; nunca repetir o mesmo desenho só trocando as cores, nem usar desenho chapado.

@@ -3,6 +3,7 @@ import { paginas, chave, desenhaPagina } from './paginas.js';
 import { Livro, LARG, ALT } from './livro.js';
 import { montaCenario, relevoPapel, bordaFolhas } from './cenario.js';
 import { Som } from './som.js';
+import { carregaVitrais } from './vitral.js';
 
 const $ = id => document.getElementById(id), canvas = $('cena'), calmo = matchMedia('(prefers-reduced-motion:reduce)');
 const lim = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -17,7 +18,7 @@ async function abre() {
   render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap; render.shadowMap.autoUpdate = false;
   const cena = new T.Scene(); cena.background = new T.Color('#040404');
   const camera = new T.PerspectiveCamera(30, 1, .1, 30);
-  const lugar = montaCenario(cena, render);
+  const lugar = montaCenario(cena, render, await carregaVitrais());
 
   const pequeno = Math.min(innerWidth, innerHeight) < 600, texturas = new Map();
   const textura = i => {
