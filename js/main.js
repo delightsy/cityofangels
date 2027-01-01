@@ -11,6 +11,7 @@ const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 const NIVEIS = [[2, 7, 2048], [2, 4, 2048], [1.6, 3, 1536], [1.25, 2, 1024], [1, 2, 1024]];
 
 async function abre() {
+  await document.fonts.load('40px "IM Fell English"', 'Açã').catch(() => {});
   const render = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   render.outputColorSpace = T.SRGBColorSpace; render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05;
   render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap; render.shadowMap.autoUpdate = false;
@@ -92,15 +93,17 @@ async function abre() {
   };
   canvas.addEventListener('pointerup', solta); canvas.addEventListener('pointercancel', solta);
 
+  // abertura: o livro surge torto na penumbra e a câmera se endireita ao chegar perto
+  let chegada = calmo.matches ? 1 : 0; const suave = () => 1 - (1 - chegada) ** 3 * (1 + 3 * chegada);
   let ultimo = 0, sombra = 3, quadros = 0;
   const desenha = dt => {
     livro.quadro(dt); som.papel(livro.agito); if (livro.mexeu) { sombra = 2; livro.mexeu = false; } if (sombra > 0) { render.shadowMap.needsUpdate = true; sombra--; }
     const k = 1 - Math.exp(-dt * 3.6), q = calmo.matches ? 0 : 1; 
     // em pé, a câmera acompanha a folha de uma página à outra e recua no auge, para ela caber na tela
     const f = retrato && livro.noAr, s = f ? lim((f.p - .12) / .8, 0, 1) : 0, foco = !retrato ? 0 : f ? .5 - s * s * (3 - 2 * s) : lim(lado * .5 + cam.puxa, -.6, .6);
-    cam.x += (foco - cam.x) * (1 - Math.exp(-dt * (cam.puxa ? 18 : f ? 9 : 4.5))); cam.recuo += ((f ? Math.sin(Math.PI * f.p) * .2 : 0) - cam.recuo) * (1 - Math.exp(-dt * 7)); const dist = cam.d * (1 + cam.recuo);
+    cam.x += (foco - cam.x) * (1 - Math.exp(-dt * (cam.puxa ? 18 : f ? 9 : 4.5))); cam.recuo += ((f ? Math.sin(Math.PI * f.p) * .2 : 0) - cam.recuo) * (1 - Math.exp(-dt * 7)); chegada = Math.min(1, chegada + dt / (mao || f ? 1.2 : 6)); const torto = 1 - suave(), dist = cam.d * (1 + cam.recuo + torto * .55);
     cam.px += (cam.ax * q - cam.px) * k * .6; cam.py += (cam.ay * q - cam.py) * k * .6;
-    const inc = .3 + cam.py * -.025; camera.position.set(cam.x + cam.px * .09, -Math.sin(inc) * dist, Math.cos(inc) * dist); camera.up.set(0, 1, 0); camera.lookAt(cam.x + cam.px * .01, 0, .06);
+    const inc = .3 + cam.py * -.025; camera.position.set(cam.x + cam.px * .09, -Math.sin(inc) * dist, Math.cos(inc) * dist); camera.up.set(Math.sin(torto * .62), Math.cos(torto * .62), 0); camera.lookAt(cam.x + cam.px * .01 - torto * .25, torto * .18, .06);
     render.render(cena, camera);
   };
   // em repouso bastam 30 quadros por segundo; com a folha no ar, todos os que o aparelho der
@@ -114,11 +117,11 @@ async function abre() {
   };
   let ativo = false;
   const laco = t => {
-    const ms = t - ultimo, mexe = livro.movendo || !!mao || Math.abs(cam.x - (retrato ? lado * .5 : 0)) > .002;
-    if (!mexe && ms < 30) return; if (mexe && ativo) avalia(ms); ativo = mexe; ultimo = t;
-    if (!calmo.matches) { lugar.tempo(t / 1000); if (mexe || quadros++ % 2 === 0) { lugar.balanco(t / 1000); sombra = Math.max(sombra, 1); } } desenha(Math.min(ms / 1000, .05));
+    const ms = t - ultimo, mexe = chegada < 1 || livro.movendo || !!mao || Math.abs(cam.x - (retrato ? lado * .5 : 0)) > .002;
+    if (!mexe && ms < 30) return; if (mexe && ativo && chegada === 1) avalia(ms); ativo = mexe; ultimo = t;
+    if (!calmo.matches) { lugar.tempo(t / 1000, .3 + .7 * suave()); if (mexe || quadros++ % 2 === 0) { lugar.balanco(t / 1000); sombra = Math.max(sombra, 1); } } desenha(Math.min(ms / 1000, .05));
   };
   lugar.tempo(0); lugar.balanco(0); desenha(.016); render.setAnimationLoop(laco); document.body.classList.add('pronto');
-  window.livro = { livro, desenha, vira, vai, som, lugar, ajusta, get estado() { return [livro.lo, livro.hi, livro.abertura, lado, nivel].join(); }, pausa: () => render.setAnimationLoop(null), camera };
+  window.livro = { livro, chega: v => chegada = v, desenha, vira, vai, som, lugar, ajusta, get estado() { return [livro.lo, livro.hi, livro.abertura, lado, nivel].join(); }, pausa: () => render.setAnimationLoop(null), camera };
 }
 abre().catch(e => { console.error(e); $('aviso').textContent = 'Não foi possível abrir o livro: este navegador precisa de WebGL.'; });

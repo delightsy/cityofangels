@@ -51,10 +51,18 @@ const guarda = { desenha(c) { // papel de guarda
   for (let j = 0; j < 11; j++) for (let i = 0; i < 8; i++) { const x = 95 + i * 150, y = 106 + j * 150; if ((i + j) % 2) { for (let k = 0; k < 8; k++) folha(c, x, y, k / 8 * TAU, k % 2 ? 24 : 40); } else for (const s of [1, -1]) for (const q of [1, -1]) espiral(c, x + s * 27, y + q * 27, 25, q > 0 ? -1.57 : 1.57, 1.4, s * q); }
   c.globalAlpha = 1; c.lineWidth = 6; c.strokeRect(40, 40, W - 80, H - 80); c.lineWidth = 2; c.strokeRect(54, 54, W - 108, H - 108);
 } };
+// página provisória, só para julgar a leitura sob o vitral
+const teste = { desenha(c) {
+  cantos(c); c.textAlign = 'center'; c.fillStyle = '#6e1f14'; c.font = '104px "IM Fell English",Georgia,serif'; c.fillText('Página de teste', W / 2, 340);
+  c.fillStyle = '#2c150c'; c.textAlign = 'left'; c.font = '62px "IM Fell English",Georgia,serif';
+  const larg = W - 300; let y = 500;
+  for (const p of ['Este texto é só um exemplo. Ele está aqui para você ver se a luz do vitral atrapalha a leitura no seu celular.', 'Quando a folha levanta, as cores ficam fortes. Quando ela assenta, a luz se acalma sobre as palavras.', 'Se der para ler tudo isto sem esforço, o vitral funciona.']) {
+    let l = ''; for (const q of p.split(' ')) { const t = l ? l + ' ' + q : q; if (c.measureText(t).width > larg) { c.fillText(l, 150, y); y += 84; l = q; } else l = t; } c.fillText(l, 150, y); y += 130; }
+} };
 
 // Cada página nova entra aqui como { nome, desenha(c) }; null é uma página em branco.
 // pares = página esquerda, ímpares = página direita
-export const paginas = [guarda, ...Array(16).fill(null), guarda];
+export const paginas = [guarda, teste, teste, ...Array(14).fill(null), guarda];
 
 // páginas em branco iguais dividem a mesma textura
 export const chave = i => paginas[i] ? i : `branca${i % 4}`;

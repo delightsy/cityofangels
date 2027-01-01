@@ -30,16 +30,24 @@ function geometria() {
 }
 function papel(verso, movel, relevo) {
   const m = new T.MeshStandardMaterial({ roughness: .86, side: verso ? T.BackSide : T.FrontSide, shadowSide: T.DoubleSide, bumpMap: relevo, bumpScale: .7 });
+  m.userData.calma = { value: 1 }; // 1: luz serena para ler; 0: cores vivas do vitral
   m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float ${verso ? 'aoV' : 'aoF'};varying float vAo;varying float vS;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvAo=${verso ? 'aoV' : 'aoF'};vS=uv.x;`);
+    s.uniforms.calma = m.userData.calma;
+    // sobre o texto a cor do vitral se dilui e as sombras do chumbo clareiam; nas margens ela resiste
+    const vitral = T.ShaderChunk.lights_fragment_begin.replace('directLight.color = inSpotLightMap', `{ vec2 m = abs(vPag - .5) * 2.; float miolo = (1. - smoothstep(.62, 1., m.x)) * (1. - smoothstep(.66, 1., m.y));
+      vec3 v = spotColor.rgb; float l = dot(v, vec3(.3, .5, .2)); vec3 sereno = vec3(.6 + .34 * l) * mix(vec3(1.), .55 + .9 * v / max(l * 2.2, .25), mix(.34, .12, miolo));
+      spotColor.rgb = mix(v * 1.25 + .03, mix(mix(sereno, v, .32), sereno, miolo), calma); }
+      directLight.color = inSpotLightMap`);
+    if (!vitral.includes('sereno')) console.error('trecho de luz do three.js mudou');
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float ${verso ? 'aoV' : 'aoF'};varying float vAo;varying float vS;varying vec2 vPag;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvAo=${verso ? 'aoV' : 'aoF'};vS=uv.x;vPag=uv;`);
     if (verso) s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv.x=1.-vMapUv.x;');
     // luz que atravessa o papel quando a folha está contra a janela
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo;varying float vS;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo;varying float vS;varying vec2 vPag;uniform float calma;').replace('#include <lights_fragment_begin>', vitral)
       .replace('#include <aomap_fragment>', `float calha=mix(.3,1.,smoothstep(-.02,.2,vS));
         reflectedLight.indirectDiffuse*=vAo*calha;reflectedLight.directDiffuse*=mix(.6,1.,calha);
         ${movel ? `float contra=max(dot(-normal,directLight.direction),0.);
-        reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.,.66,.36)*contra*.13;` : ''}`);
+        reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.,.7,.45)*mix(vec3(1.),spotColor.rgb*1.6,.75)*contra*.2;` : ''}`);
     if (movel) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_SPOT_LIGHTS>0\ngetSpotLightInfo(spotLights[0],geometryPosition,directLight);\n#endif');
   };
   m.customProgramCacheKey = () => `papel${+verso}${+movel}`;
@@ -200,6 +208,7 @@ export class Livro {
     while (this.resto >= PASSO) { this.resto -= PASSO;
       at.forEach((f, i) => { if (f.preso) { const a = f.p; f.p += (f.mao - f.p) * (1 - Math.exp(-PASSO * 22)); f.v += ((f.p - a) / PASSO - f.v) * .06; } else f.conduz(PASSO); f.simula(this.pd, this.pe, at[i - 1]); }); }
     at.forEach((f, i) => { if (f.traj && (antes[i] - .9) * (f.p - .9) < 0 && f.alvo || f.traj && (antes[i] - .1) * (f.p - .1) < 0 && !f.alvo) this.aoPousar(f); });
+    for (const f of at) { const c = 1 - Math.min(1, Math.sin(PI * f.p) * 1.25); for (const m of [f.frente, f.verso]) m.material.userData.calma.value = c; }
     at.forEach((f, i) => f.forma(this.ed, this.ee, .003 + .002 * (f.p < .5 ? at.length - i : i + 1)));
     this.macos[0].atualiza(this.ed); this.macos[1].atualiza(this.ee); this.dir.deita(this.pd, 0); this.esq.deita(this.pe, 1);
     this.esq.oclui(at[0], 1); this.dir.oclui(at[at.length - 1], 0); this.mexeu = true;

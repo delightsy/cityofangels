@@ -9,17 +9,29 @@ const tex = (t, cor = true) => { const x = new T.CanvasTexture(t); if (cor) x.co
 export const relevoPapel = () => tex(tela(512, 512, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); manchas(c, w, h, sorteio(3), [255, 255, 255], [7, 30, 120, 300], .2); manchas(c, w, h, sorteio(4), [0, 0, 0], [9, 50, 200], .2); }), false);
 export const bordaFolhas = () => tex(tela(64, 512, (c, w, h) => { const r = sorteio(9); for (let y = 0; y < h; y++) { const v = r(); c.fillStyle = `hsl(${32 + r() * 6} ${34 + r() * 10}% ${v > .72 ? 26 + r() * 14 : 52 + r() * 20}%)`; c.fillRect(0, y, w, 1); } }));
 
-// a sombra da janela: folhas altas em arco, travessas finas e desfoque de distância
+// a luz do vitral: lancetas góticas com rosácea no alto, medalhões, losangos e chumbo entre os vidros
 function vitral() {
-  const N = 512, t = tela(N, N, (c, w) => {
-    c.fillStyle = '#2b2a2c'; c.fillRect(0, 0, w, w); c.translate(w / 2, w / 2); c.transform(1, -.2, .1, 1, 0, 0);
-    const passo = 92, topo = -62, base = 232;
-    for (let i = -4; i < 4; i++) { const grossa = i % 2 === 0, x = i * passo + (grossa ? 15 : 6), l = passo - 21, x1 = x + l;
-      c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x, base); c.lineTo(x, topo); c.quadraticCurveTo(x + l * .04, topo - 62, x + l / 2, topo - 92); c.quadraticCurveTo(x1 - l * .04, topo - 62, x1, topo); c.lineTo(x1, base); c.fill();
-      c.fillStyle = '#2b2a2c'; c.globalAlpha = .9; for (const y of [-48, 42, 132]) c.fillRect(x - 2, y, l + 4, 13);
-      c.globalAlpha = .42; for (const y of [-3, 87, 177]) c.fillRect(x - 2, y, l + 4, 6); c.fillRect(x + l / 2 - 3, topo - 95, 6, 400); c.globalAlpha = 1; }
+  const N = 1024, CH = '#0b090c', r = sorteio(12), RUBI = ['#ff1f2e', '#d90f2a', '#ff4a3a'], AZUL = ['#1f4dff', '#1a2fd8', '#3a86ff'], AMBAR = ['#ffb52a', '#ffd15c', '#ff8f1f'], VIOLETA = ['#8a3cff', '#b14cff'], VERDE = ['#19b07a', '#3fd0a0'];
+  const um = l => l[r() * l.length | 0];
+  const t = tela(N, N, (c, w) => {
+    c.fillStyle = CH; c.fillRect(0, 0, w, w); c.translate(w / 2, w / 2); c.transform(1, -.2, .1, 1, 0, 0);
+    const passo = 196, topo = -150, base = 470;
+    const vidro = (cor, faz) => { c.beginPath(); faz(); c.fillStyle = cor; c.fill(); c.lineWidth = 7; c.strokeStyle = CH; c.stroke(); };
+    for (let i = -3; i < 3; i++) {
+      const x = i * passo + 16, l = passo - 32, m = x + l / 2, fundo = i % 2 ? AZUL : RUBI, outro = i % 2 ? RUBI : AZUL;
+      c.save(); c.beginPath(); c.moveTo(x, base); c.lineTo(x, topo); c.quadraticCurveTo(x + 6, topo - 130, m, topo - 200); c.quadraticCurveTo(x + l - 6, topo - 130, x + l, topo); c.lineTo(x + l, base); c.clip();
+      c.fillStyle = um(fundo); c.fillRect(x, topo - 210, l, 900);
+      for (let y = topo - 200, j = 0; y < base; y += 41, j++) for (let k = -1; k < 5; k++) { const px = x + k * 41 + (j % 2) * 20; vidro(r() > .8 ? um(VIOLETA) : um(fundo), () => { c.moveTo(px, y - 41); c.lineTo(px + 20, y); c.lineTo(px, y + 41); c.lineTo(px - 20, y); c.closePath(); }); }
+      for (let y = topo; y < base; y += 34) for (const q of [x, x + l - 19]) vidro(um((y / 34 | 0) % 2 ? AMBAR : outro), () => c.rect(q, y, 19, 34));
+      for (const [y, R] of [[topo - 62, 52], [topo + 105, 58], [topo + 275, 58], [topo + 445, 58]]) {
+        vidro(um(AMBAR), () => c.arc(m, y, R, 0, 7)); vidro(um(outro), () => c.arc(m, y, R - 11, 0, 7));
+        for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; vidro(k % 2 ? um(AMBAR) : um(k % 4 ? VERDE : ['#fff0cf']), () => c.ellipse(m + Math.cos(a) * R * .46, y + Math.sin(a) * R * .46, R * .3, R * .15, a, 0, 7)); }
+        vidro('#fff3d6', () => c.arc(m, y, R * .17, 0, 7));
+      }
+      c.fillStyle = CH; for (const y of [topo + 20, topo + 190, topo + 360]) c.fillRect(x, y - 6, l, 12); c.restore();
+    }
   });
-  return tela(N, N, c => { const n = 40; for (let i = 0; i < n; i++) { const a = i * 2.4, d = Math.sqrt(i / n) * 7; c.globalAlpha = 1 / (i + 1); c.drawImage(t, Math.cos(a) * d, Math.sin(a) * d); } });
+  return tela(N, N, c => { const n = 32; for (let i = 0; i < n; i++) { const a = i * 2.4, d = Math.sqrt(i / n) * 6; c.globalAlpha = 1 / (i + 1); c.drawImage(t, Math.cos(a) * d, Math.sin(a) * d); } });
 }
 
 export function montaCenario(cena, render) {
@@ -29,10 +41,10 @@ export function montaCenario(cena, render) {
   const pm = new T.PMREMGenerator(render), env = pm.fromScene(amb, .03).texture;
 
   // superfície lisa e polida, sem textura: só a luz a desenha, e ela se apaga para longe do livro
-  const liso = new T.MeshPhysicalMaterial({ color: '#3d2019', roughness: .5, specularIntensity: .3, envMap: env, envMapIntensity: .1, dithering: true });
+  const liso = new T.MeshPhysicalMaterial({ color: '#a89aa4', roughness: .46, specularIntensity: .6, envMap: env, envMapIntensity: .1, dithering: true });
   liso.onBeforeCompile = m => {
     m.vertexShader = m.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLonge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLonge=position.xy;');
-    m.fragmentShader = m.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLonge;').replace('#include <opaque_fragment>', 'outgoingLight*=1.-smoothstep(.9,2.5,length(vLonge*vec2(.85,1.)));\n#include <opaque_fragment>');
+    m.fragmentShader = m.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLonge;').replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=.16;').replace('#include <opaque_fragment>', 'outgoingLight*=1.-smoothstep(1.,2.7,length(vLonge*vec2(.85,1.)));\n#include <opaque_fragment>');
   };
   const base = new T.Mesh(new T.PlaneGeometry(14, 14), liso); base.position.z = -.075; base.receiveShadow = true; cena.add(base);
 
@@ -67,12 +79,12 @@ export function montaCenario(cena, render) {
   // ar: véus finos que recebem a mesma janela e desenham os feixes
   const uni = { janela: { value: janela }, luz: { value: sol.shadow.matrix }, t: { value: 0 }, px: { value: 1000 }, veu: { value: .017 }, forca: { value: 1 } };
   const RAIO = `uniform sampler2D janela;uniform mat4 luz;uniform float t,forca;
-    float raio(vec3 p){vec4 q=luz*vec4(p,1.);vec2 u=q.xy/q.w;float d=length(u-.5)*2.;return texture2D(janela,clamp(u,0.,1.)).r*(1.-smoothstep(.35,1.,d))*forca;}`;
+    vec3 raio(vec3 p){vec4 q=luz*vec4(p,1.);vec2 u=q.xy/q.w;float d=length(u-.5)*2.;return texture2D(janela,clamp(u,0.,1.)).rgb*(1.-smoothstep(.35,1.,d))*forca;}`;
   const ar = new T.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: `varying vec3 w;uniform float veu;${RAIO}
       float n(vec3 p){return .5+.25*(sin(p.x*2.3+t*.07+sin(p.y*1.7-t*.05))+sin(p.y*2.9-t*.06+p.z*3.+sin(p.x*1.9+t*.04)));}
-      void main(){gl_FragColor=vec4(vec3(1.,.86,.66)*raio(w)*n(w)*veu+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/400.,1.);}` });
+      void main(){gl_FragColor=vec4(vec3(1.,.9,.8)*raio(w)*n(w)*veu+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/400.,1.);}` });
   const veus = []; for (let i = 0; i < 7; i++) { const v = new T.Mesh(new T.PlaneGeometry(7, 7), ar); v.position.z = .45 + i * .27; v.renderOrder = 5; cena.add(v); veus.push(v); }
 
   // poeira: cada grão só acende quando atravessa um feixe
@@ -80,21 +92,21 @@ export function montaCenario(cena, render) {
   for (let i = 0; i < n; i++) { pos.set([r() * 3.6, r() * 3.8, r() * 2.3], i * 3); al.set([r(), r() ** 5], i * 2); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('al', new T.BufferAttribute(al, 2));
   const po = new T.Points(g, new T.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `attribute vec2 al;uniform float px;varying float a;${RAIO}
+    vertexShader: `attribute vec2 al;uniform float px;varying vec3 a;${RAIO}
       void main(){float f=al.x*6.283;vec3 p=position;
         p.x+=t*(.012+.01*al.x)+sin(t*.19+f)*.09+sin(t*.43+f*3.)*.025;p.y+=-t*.007+cos(t*.16+f*2.)*.1;p.z+=-t*(.008+.008*al.x)+sin(t*.23+f*5.)*.05;
         p=vec3(mod(p.x,3.6)-1.8,mod(p.y,3.8)-1.9,mod(p.z,2.3)+.12);
         float borda=smoothstep(1.8,1.5,abs(p.x))*smoothstep(1.9,1.6,abs(p.y))*smoothstep(.12,.3,p.z)*smoothstep(2.42,2.1,p.z);
-        float l=raio(p);a=borda*(.05+l)*(.55+.45*sin(t*(.5+al.x)+f*7.))*mix(1.5,.34,al.y);
+        vec3 l=raio(p);l=mix(l,vec3(1.,.85,.62)*max(l.r,max(l.g,l.b)),.45);a=borda*(.07+l*2.2)*(.55+.45*sin(t*(.5+al.x)+f*7.))*mix(1.5,.34,al.y);
         vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=px*mix(.0062,.038,al.y)*(.6+.8*fract(al.x*17.))/-m.z;}`,
-    fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.,.87,.66)*a*smoothstep(1.,.15,d),1.);}' }));
+    fragmentShader: 'varying vec3 a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.,.9,.78)*a*smoothstep(1.,.15,d),1.);}' }));
   po.frustumCulled = false; po.renderOrder = 6; cena.add(po);
 
   return { // a claridade respira e a janela se desloca bem devagar
-    tempo(t) { uni.t.value = t; uni.forca.value = .86 + .09 * Math.sin(t * .21) + .05 * Math.sin(t * .53 + 1); sol.intensity = 78 * uni.forca.value; },
+    tempo(t, luz = 1) { uni.t.value = t; uni.forca.value = luz * (.86 + .09 * Math.sin(t * .21) + .05 * Math.sin(t * .53 + 1)); sol.intensity = 105 * uni.forca.value; },
     balanco(t) { sol.target.position.set(Math.sin(t * .05) * .13, Math.sin(t * .037 + 1) * .07, 0); sol.updateMatrixWorld(); sol.target.updateMatrixWorld(); },
     qualidade(camadas, sombra) { // menos véus, cada um mais denso: mesmo clima com menos trabalho
-      veus.forEach((v, i) => { v.visible = i < camadas; v.position.z = .45 + i * 1.62 / Math.max(camadas - 1, 1); }); uni.veu.value = .119 / camadas;
+      veus.forEach((v, i) => { v.visible = i < camadas; v.position.z = .45 + i * 1.62 / Math.max(camadas - 1, 1); }); uni.veu.value = .2 / camadas;
       if (sol.shadow.mapSize.x !== sombra) { sol.shadow.mapSize.set(sombra, sombra); sol.shadow.map?.dispose(); sol.shadow.map = null; }
     },
     escala(px) { uni.px.value = px; },
