@@ -9,16 +9,6 @@ const tex = (t, cor = true) => { const x = new T.CanvasTexture(t); if (cor) x.co
 export const relevoPapel = () => tex(tela(512, 512, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); manchas(c, w, h, sorteio(3), [255, 255, 255], [7, 30, 120, 300], .2); manchas(c, w, h, sorteio(4), [0, 0, 0], [9, 50, 200], .2); }), false);
 export const bordaFolhas = () => tex(tela(64, 512, (c, w, h) => { const r = sorteio(9); for (let y = 0; y < h; y++) { const v = r(); c.fillStyle = `hsl(${32 + r() * 6} ${34 + r() * 10}% ${v > .72 ? 26 + r() * 14 : 52 + r() * 20}%)`; c.fillRect(0, y, w, 1); } }));
 
-// chão sem emenda nem borda, que se apaga para longe do livro
-function chao() {
-  return tela(1024, 1024, (c, w, h) => {
-    const r = sorteio(21); c.fillStyle = '#57534c'; c.fillRect(0, 0, w, h);
-    manchas(c, w, h, r, [12, 13, 14], [5, 11, 26, 70, 190, 512], .4); manchas(c, w, h, r, [170, 160, 140], [8, 34, 120, 400], .14);
-    c.lineCap = 'round';
-    for (let i = 0; i < 420; i++) { c.globalAlpha = r() * .16; c.strokeStyle = r() > .5 ? '#0c0c0c' : '#b5aa95'; c.lineWidth = .5 + r() * 1.3; const x = r() * w, y = r() * h, a = r() * 6.3, l = 6 + r() * 60; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * l * .5 + r() * 9, y + Math.sin(a) * l * .5, x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
-    c.globalAlpha = 1; const g = c.createRadialGradient(w / 2, h / 2, w * .12, w / 2, h / 2, w * .42); g.addColorStop(0, '#0000'); g.addColorStop(.5, '#04040499'); g.addColorStop(1, '#040404'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-  });
-}
 // a sombra da janela: folhas altas em arco, travessas finas e desfoque de distância
 function vitral() {
   const N = 512, t = tela(N, N, (c, w) => {
@@ -38,11 +28,18 @@ export function montaCenario(cena, render) {
   for (const [x, y, z, s, k] of [[-4, 3, 4, 3, '#ffd9a0'], [4, 2, 3, 1.4, '#a8502a'], [0, -4, 3, 1.6, '#553018']]) { const m = new T.Mesh(new T.SphereGeometry(s, 12, 8), new T.MeshBasicMaterial({ color: new T.Color(k).multiplyScalar(3) })); m.position.set(x, y, z); amb.add(m); }
   const pm = new T.PMREMGenerator(render), env = pm.fromScene(amb, .03).texture;
 
-  const tc = chao(), pedra = new T.Mesh(new T.PlaneGeometry(9, 9), new T.MeshStandardMaterial({ map: tex(tc), bumpMap: tex(tc, false), bumpScale: 3, roughness: .95 }));
-  pedra.position.z = -.075; pedra.receiveShadow = true; cena.add(pedra);
+  // superfície lisa e polida, sem textura: só a luz a desenha, e ela se apaga para longe do livro
+  const liso = new T.MeshPhysicalMaterial({ color: '#3d2019', roughness: .5, specularIntensity: .3, envMap: env, envMapIntensity: .1, dithering: true });
+  liso.onBeforeCompile = m => {
+    m.vertexShader = m.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLonge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLonge=position.xy;');
+    m.fragmentShader = m.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLonge;').replace('#include <opaque_fragment>', 'outgoingLight*=1.-smoothstep(.9,2.5,length(vLonge*vec2(.85,1.)));\n#include <opaque_fragment>');
+  };
+  const base = new T.Mesh(new T.PlaneGeometry(14, 14), liso); base.position.z = -.075; base.receiveShadow = true; cena.add(base);
 
-  const couroT = tela(512, 512, (c, w, h) => { c.fillStyle = '#26311f'; c.fillRect(0, 0, w, h); manchas(c, w, h, sorteio(5), [8, 10, 5], [8, 40, 130, 256], .5); manchas(c, w, h, sorteio(6), [120, 120, 76], [30, 160], .16); });
-  const couro = new T.MeshStandardMaterial({ map: tex(couroT), bumpMap: tex(couroT, false), bumpScale: 2.5, roughness: .6, envMap: env, envMapIntensity: .3 });
+  // couro quase preto, de grão fino e regular
+  const graoT = tela(512, 512, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); manchas(c, w, h, sorteio(5), [0, 0, 0], [256, 512], .3); manchas(c, w, h, sorteio(6), [255, 255, 255], [300], .25); });
+  const graoB = tex(graoT, false); graoB.repeat.set(2, 2);
+  const couro = new T.MeshPhysicalMaterial({ color: '#371a14', bumpMap: graoB, bumpScale: .5, roughness: .55, specularIntensity: .35, envMap: env, envMapIntensity: .25, dithering: true });
   const M = .085, cw = LARG + M, ch = ALT + M * 2, E = .055;
   for (const s of [1, -1]) { const t = new T.Mesh(new T.BoxGeometry(cw, ch, E), couro); t.position.set(s * cw / 2, 0, -E / 2 - .004); t.castShadow = t.receiveShadow = true; cena.add(t); }
 
@@ -53,7 +50,7 @@ export function montaCenario(cena, render) {
     c.beginPath(); c.arc(m * .48, m * .48, 44, 0, 7); c.fill();
   });
   const tiraT = tela(1024, 256, c => { c.strokeStyle = c.fillStyle = ouro; c.translate(512, 0); for (const s of [1, -1]) { c.save(); c.scale(s, 1); c.lineWidth = 16; c.beginPath(); c.moveTo(0, 14); c.lineTo(440, 14); c.moveTo(0, 240); c.lineTo(440, 240); c.stroke(); for (let i = 0; i < 4; i++) { const d = i % 2 ? 1 : -1; c.lineWidth = 17; c.beginPath(); for (let q = 0; q <= 30; q++) { const a = q / 30 * 8.4, r = 78 * (1 - q / 34); c[q ? 'lineTo' : 'moveTo'](95 + i * 105 + Math.cos(a) * r, 128 + d * Math.sin(a) * r); } c.stroke(); } c.beginPath(); c.arc(470, 128, 26, 0, 7); c.fill(); c.restore(); } c.beginPath(); c.arc(0, 128, 56, 0, 7); c.fill(); });
-  const metal = t => { const a = tex(t, false); return [0, 1, 2, 3, 4].map(i => new T.MeshStandardMaterial({ color: i > 3 ? '#c9a05a' : '#6b4a20', alphaMap: a, map: null, alphaTest: .5, metalness: .95, roughness: .48, envMap: env, envMapIntensity: 1.1, side: T.DoubleSide })); };
+  const metal = t => { const a = tex(t, false); return [0, 1, 2, 3, 4].map(i => new T.MeshStandardMaterial({ color: i > 3 ? '#c9a05a' : '#6b4a20', alphaMap: a, map: null, alphaTest: .5, alphaToCoverage: true, metalness: .95, roughness: .48, envMap: env, envMapIntensity: 1.1, side: T.DoubleSide })); };
   // alphaMap lê o canal verde: as telas precisam de fundo preto
   for (const t of [cantoT, tiraT]) { const c = t.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#000'; c.fillRect(0, 0, t.width, t.height); }
   const mc = metal(cantoT), mt = metal(tiraT), gc = new T.PlaneGeometry(tam, tam), gt = new T.PlaneGeometry(.34, M * .98);
@@ -62,7 +59,7 @@ export function montaCenario(cena, render) {
     for (const sy of [1, -1]) { const m = new T.Mesh(gt, mt[i]); m.position.set(0, sy * (ch / 2 - M / 2), -.002 + i * .0022); cena.add(m); }
   }
   // luz: a janela se projeta sobre tudo, inclusive sobre a folha no ar
-  cena.add(new T.HemisphereLight('#a9b4b8', '#2a2320', .62));
+  cena.add(new T.HemisphereLight('#b8a794', '#2a1d18', .6));
   const janela = new T.CanvasTexture(vitral()); janela.colorSpace = T.SRGBColorSpace; janela.minFilter = T.LinearFilter; janela.generateMipmaps = false;
   const sol = new T.SpotLight('#ffe2b8', 78, 0, .46, .85, 2); sol.position.set(-2.5, 1.9, 3.5); sol.map = janela; sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048); sol.shadow.camera.near = 2; sol.shadow.camera.far = 8; sol.shadow.bias = -.0006; sol.shadow.normalBias = .012; sol.shadow.radius = 5; cena.add(sol, sol.target);
@@ -75,7 +72,7 @@ export function montaCenario(cena, render) {
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: `varying vec3 w;${RAIO}
       float n(vec3 p){return .5+.25*(sin(p.x*2.3+t*.07+sin(p.y*1.7-t*.05))+sin(p.y*2.9-t*.06+p.z*3.+sin(p.x*1.9+t*.04)));}
-      void main(){gl_FragColor=vec4(vec3(1.,.86,.66)*raio(w)*n(w)*.017,1.);}` });
+      void main(){gl_FragColor=vec4(vec3(1.,.86,.66)*raio(w)*n(w)*.017+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/400.,1.);}` });
   for (let i = 0; i < 7; i++) { const v = new T.Mesh(new T.PlaneGeometry(7, 7), ar); v.position.z = .45 + i * .27; v.renderOrder = 5; cena.add(v); }
 
   // poeira: cada grão só acende quando atravessa um feixe

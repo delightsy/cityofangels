@@ -137,8 +137,10 @@ class Maco {
   constructor(mat, lado) {
     this.lado = lado; this.K = 8; const g = this.geo = new T.BufferGeometry(), K = this.K + 1, n = NC * K * 2 + K * 2, idx = [];
     for (const [k, t] of [['position', 3], ['uv', 2]]) g.setAttribute(k, new T.BufferAttribute(new Float32Array(n * t), t));
-    for (let f = 0; f < 2; f++) for (let k = 0; k < this.K; k++) for (let i = 0; i < COL; i++) { const q = (f * K + k) * NC + i; idx.push(q, q + 1, q + NC + 1, q, q + NC + 1, q + NC); }
-    for (let k = 0; k < this.K; k++) { const q = NC * K * 2 + k * 2; idx.push(q, q + 1, q + 3, q, q + 3, q + 2); }
+    // faces sempre voltadas para fora, senão o lado esquerdo cai na própria sombra
+    const quad = (a, b, c, d, vira) => vira ? idx.push(a, c, b, a, d, c) : idx.push(a, b, c, a, c, d);
+    for (let f = 0; f < 2; f++) for (let k = 0; k < this.K; k++) for (let i = 0; i < COL; i++) { const q = (f * K + k) * NC + i; quad(q, q + 1, q + NC + 1, q + NC, f !== lado); }
+    for (let k = 0; k < this.K; k++) { const q = NC * K * 2 + k * 2; quad(q, q + 1, q + 3, q + 2, lado); }
     g.setIndex(idx); this.malha = new T.Mesh(g, mat); this.malha.castShadow = this.malha.receiveShadow = true; this.malha.frustumCulled = false; this.tmp = perfil(.1);
   }
   atualiza(e) {
