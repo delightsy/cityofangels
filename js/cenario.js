@@ -65,15 +65,15 @@ export function montaCenario(cena, render) {
   sol.shadow.mapSize.set(2048, 2048); sol.shadow.camera.near = 2; sol.shadow.camera.far = 8; sol.shadow.bias = -.0006; sol.shadow.normalBias = .012; sol.shadow.radius = 5; cena.add(sol, sol.target);
 
   // ar: véus finos que recebem a mesma janela e desenham os feixes
-  const uni = { janela: { value: janela }, luz: { value: sol.shadow.matrix }, t: { value: 0 }, px: { value: 1000 }, forca: { value: 1 } };
+  const uni = { janela: { value: janela }, luz: { value: sol.shadow.matrix }, t: { value: 0 }, px: { value: 1000 }, veu: { value: .017 }, forca: { value: 1 } };
   const RAIO = `uniform sampler2D janela;uniform mat4 luz;uniform float t,forca;
     float raio(vec3 p){vec4 q=luz*vec4(p,1.);vec2 u=q.xy/q.w;float d=length(u-.5)*2.;return texture2D(janela,clamp(u,0.,1.)).r*(1.-smoothstep(.35,1.,d))*forca;}`;
   const ar = new T.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-    fragmentShader: `varying vec3 w;${RAIO}
+    fragmentShader: `varying vec3 w;uniform float veu;${RAIO}
       float n(vec3 p){return .5+.25*(sin(p.x*2.3+t*.07+sin(p.y*1.7-t*.05))+sin(p.y*2.9-t*.06+p.z*3.+sin(p.x*1.9+t*.04)));}
-      void main(){gl_FragColor=vec4(vec3(1.,.86,.66)*raio(w)*n(w)*.017+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/400.,1.);}` });
-  for (let i = 0; i < 7; i++) { const v = new T.Mesh(new T.PlaneGeometry(7, 7), ar); v.position.z = .45 + i * .27; v.renderOrder = 5; cena.add(v); }
+      void main(){gl_FragColor=vec4(vec3(1.,.86,.66)*raio(w)*n(w)*veu+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/400.,1.);}` });
+  const veus = []; for (let i = 0; i < 7; i++) { const v = new T.Mesh(new T.PlaneGeometry(7, 7), ar); v.position.z = .45 + i * .27; v.renderOrder = 5; cena.add(v); veus.push(v); }
 
   // poeira: cada grão só acende quando atravessa um feixe
   const n = 680, r = sorteio(77), pos = new Float32Array(n * 3), al = new Float32Array(n * 2);
@@ -93,6 +93,10 @@ export function montaCenario(cena, render) {
   return { // a claridade respira e a janela se desloca bem devagar
     tempo(t) { uni.t.value = t; uni.forca.value = .86 + .09 * Math.sin(t * .21) + .05 * Math.sin(t * .53 + 1); sol.intensity = 78 * uni.forca.value; },
     balanco(t) { sol.target.position.set(Math.sin(t * .05) * .13, Math.sin(t * .037 + 1) * .07, 0); sol.updateMatrixWorld(); sol.target.updateMatrixWorld(); },
+    qualidade(camadas, sombra) { // menos véus, cada um mais denso: mesmo clima com menos trabalho
+      veus.forEach((v, i) => { v.visible = i < camadas; v.position.z = .45 + i * 1.62 / Math.max(camadas - 1, 1); }); uni.veu.value = .119 / camadas;
+      if (sol.shadow.mapSize.x !== sombra) { sol.shadow.mapSize.set(sombra, sombra); sol.shadow.map?.dispose(); sol.shadow.map = null; }
+    },
     escala(px) { uni.px.value = px; },
   };
 }

@@ -164,12 +164,13 @@ export class Livro {
     this.lo = this.hi = this.abertura = 0; this.fila = []; this.espera = 0; this.resto = 0; this.dur = 1.25; this.mexeu = true;
     this.pd = perfil(.1); this.pe = perfil(.1); this.assenta();
   }
+  get noAr() { const f = this.atual; return f?.ativa && (f.traj || f.preso) ? f : null; }
   get movendo() { return this.hi > this.lo || this.fila.length > 0; }
   // rapidez somada das folhas no ar, para o som do papel
   get agito() { let s = 0; for (let i = this.lo; i < this.hi; i++) s += Math.abs(this.folhas[i].v); return s; }
   ativa(i, lado) {
-    const f = this.folhas[i]; if (f.ativa) return f;
-    f.ativa = true; f.grupo.visible = true; f.comeca(lado, lado ? this.pe : this.pd); this.poe(f.frente, 2 * i + 1); this.poe(f.verso, 2 * i + 2);
+    const f = this.folhas[i]; if (f.ativa) { this.atual = f; return f; }
+    this.atual = f; f.ativa = true; f.grupo.visible = true; f.comeca(lado, lado ? this.pe : this.pd); this.poe(f.frente, 2 * i + 1); this.poe(f.verso, 2 * i + 2);
     if (lado) this.lo = i; else this.hi = i + 1; this.paradas(); return f;
   }
   poe(malha, i) { const t = this.textura(i); if (malha.material.map !== t) { const novo = !malha.material.map; malha.material.map = t; if (novo) malha.material.needsUpdate = true; } }
@@ -185,8 +186,8 @@ export class Livro {
     const i = sentido > 0 ? this.abertura : this.abertura - 1; if (i < 0 || i >= this.total) return null;
     const f = this.ativa(i, sentido > 0 ? 0 : 1); f.traj = null; f.preso = true; f.canto = canto; f.mao = f.p; return f;
   }
-  larga(f) {
-    const i = this.folhas.indexOf(f), era = i < this.abertura ? 1 : 0, futuro = f.p + f.v * .22, alvo = futuro > .5 ? 1 : 0;
+  larga(f, peteleco = 0) { // peteleco: gesto curto e rápido decide pelo sentido, não pela distância
+    const i = this.folhas.indexOf(f), era = i < this.abertura ? 1 : 0, futuro = f.p + f.v * .22, alvo = peteleco ? +(peteleco > 0) : futuro > .5 ? 1 : 0;
     f.solta(alvo, this.dur * .9); if (alvo !== era) { this.abertura += alvo ? 1 : -1; this.aoMudar(this.abertura); }
   }
   espessuras() { let s = this.lo; for (let i = this.lo; i < this.hi; i++) s += lim(this.folhas[i].p); const t = s / this.total; this.ee = .07 + .2 * t; this.ed = .27 - .2 * t; perfil(this.ed, this.pd); perfil(this.ee, this.pe); }

@@ -1,0 +1,17 @@
+# City of Angels
+
+Livro 3D (bestiário) em site estático, sem build. O site no ar sai da branch `main` pelo GitHub Pages.
+
+## Celular em primeiro lugar
+
+Quase todo mundo abre o site no celular, em pé. Toda decisão parte daí; o computador é adaptação.
+
+- Desenhar, testar e capturar telas primeiro em retrato (cerca de 393×735, com toque).
+- Textos e desenhos das páginas precisam ser legíveis com uma página ocupando a largura da tela.
+- Nada pode depender de mouse, teclado ou passar o cursor por cima.
+- Efeitos novos precisam caber no orçamento de um celular médio (ver `NIVEIS` em `js/main.js`).
+
+## Preferências do projeto
+
+- Sem botões na tela. Clima misterioso e sombrio, superfícies lisas, sem madeira nem textura de pedra.
+- As páginas estão em branco de propósito: as criaturas serão definidas pela autora ou autor do projeto, uma a uma.
