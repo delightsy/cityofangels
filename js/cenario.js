@@ -1,7 +1,6 @@
-// Mesa, capa de couro, cantoneiras de latão, luz da janela e poeira.
+// Um lugar que não se mostra: pedra que some no escuro, capa do livro, luz de janela e poeira.
 import * as T from '../vendor/three.module.min.js';
-import { sorteio } from './gravuras.js';
-import { manchas } from './paginas.js';
+import { sorteio, manchas } from './paginas.js';
 import { LARG, ALT } from './livro.js';
 
 const tela = (w, h, f) => { const t = Object.assign(document.createElement('canvas'), { width: w, height: h }); f(t.getContext('2d'), w, h); return t; };
@@ -10,18 +9,27 @@ const tex = (t, cor = true) => { const x = new T.CanvasTexture(t); if (cor) x.co
 export const relevoPapel = () => tex(tela(512, 512, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); manchas(c, w, h, sorteio(3), [255, 255, 255], [7, 30, 120, 300], .2); manchas(c, w, h, sorteio(4), [0, 0, 0], [9, 50, 200], .2); }), false);
 export const bordaFolhas = () => tex(tela(64, 512, (c, w, h) => { const r = sorteio(9); for (let y = 0; y < h; y++) { const v = r(); c.fillStyle = `hsl(${32 + r() * 6} ${34 + r() * 10}% ${v > .72 ? 26 + r() * 14 : 52 + r() * 20}%)`; c.fillRect(0, y, w, 1); } }));
 
-function madeira() {
-  return tela(1536, 1536, (c, w, h) => {
-    const r = sorteio(21), n = 5, a = h / n;
-    for (let i = 0; i < n; i++) {
-      c.save(); c.beginPath(); c.rect(0, i * a, w, a); c.clip(); c.fillStyle = `hsl(${356 + r() * 12} ${46 + r() * 10}% ${13 + r() * 5}%)`; c.fillRect(0, i * a, w, a);
-      const nx = r() * w, ny = (i + .3 + r() * .4) * a;
-      for (let k = 0; k < 230; k++) { const y = i * a + r() * a, f = 8 + r() * 14; c.globalAlpha = .05 + r() * .22; c.strokeStyle = r() > .45 ? '#120304' : '#8a3a2c'; c.lineWidth = .6 + r() * 2.6; c.beginPath();
-        for (let x = 0; x <= w; x += 32) { const d = Math.exp(-(((x - nx) / 130) ** 2)) * Math.sign(y - ny || 1) * 34 * Math.exp(-Math.abs(y - ny) / 60); c[x ? 'lineTo' : 'moveTo'](x, y + d + Math.sin(x / w * Math.PI * 2 + k * .1) * f * .4); } c.stroke(); }
-      c.globalAlpha = .5; c.fillStyle = '#0d0203'; c.beginPath(); c.ellipse(nx, ny, 20, 10, 0, 0, 7); c.fill(); c.globalAlpha = 1;
-      c.fillStyle = '#050101'; c.fillRect(0, i * a, w, 6); c.fillStyle = '#a04c3830'; c.fillRect(0, i * a + 6, w, 3); c.restore();
-    }
+// chão sem emenda nem borda, que se apaga para longe do livro
+function chao() {
+  return tela(1024, 1024, (c, w, h) => {
+    const r = sorteio(21); c.fillStyle = '#57534c'; c.fillRect(0, 0, w, h);
+    manchas(c, w, h, r, [12, 13, 14], [5, 11, 26, 70, 190, 512], .4); manchas(c, w, h, r, [170, 160, 140], [8, 34, 120, 400], .14);
+    c.lineCap = 'round';
+    for (let i = 0; i < 420; i++) { c.globalAlpha = r() * .16; c.strokeStyle = r() > .5 ? '#0c0c0c' : '#b5aa95'; c.lineWidth = .5 + r() * 1.3; const x = r() * w, y = r() * h, a = r() * 6.3, l = 6 + r() * 60; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * l * .5 + r() * 9, y + Math.sin(a) * l * .5, x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
+    c.globalAlpha = 1; const g = c.createRadialGradient(w / 2, h / 2, w * .12, w / 2, h / 2, w * .42); g.addColorStop(0, '#0000'); g.addColorStop(.5, '#04040499'); g.addColorStop(1, '#040404'); c.fillStyle = g; c.fillRect(0, 0, w, h);
   });
+}
+// a sombra da janela: folhas altas em arco, travessas finas e desfoque de distância
+function vitral() {
+  const N = 512, t = tela(N, N, (c, w) => {
+    c.fillStyle = '#2b2a2c'; c.fillRect(0, 0, w, w); c.translate(w / 2, w / 2); c.transform(1, -.2, .1, 1, 0, 0);
+    const passo = 92, topo = -62, base = 232;
+    for (let i = -4; i < 4; i++) { const grossa = i % 2 === 0, x = i * passo + (grossa ? 15 : 6), l = passo - 21, x1 = x + l;
+      c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x, base); c.lineTo(x, topo); c.quadraticCurveTo(x + l * .04, topo - 62, x + l / 2, topo - 92); c.quadraticCurveTo(x1 - l * .04, topo - 62, x1, topo); c.lineTo(x1, base); c.fill();
+      c.fillStyle = '#2b2a2c'; c.globalAlpha = .9; for (const y of [-48, 42, 132]) c.fillRect(x - 2, y, l + 4, 13);
+      c.globalAlpha = .42; for (const y of [-3, 87, 177]) c.fillRect(x - 2, y, l + 4, 6); c.fillRect(x + l / 2 - 3, topo - 95, 6, 400); c.globalAlpha = 1; }
+  });
+  return tela(N, N, c => { const n = 40; for (let i = 0; i < n; i++) { const a = i * 2.4, d = Math.sqrt(i / n) * 7; c.globalAlpha = 1 / (i + 1); c.drawImage(t, Math.cos(a) * d, Math.sin(a) * d); } });
 }
 
 export function montaCenario(cena, render) {
@@ -30,9 +38,8 @@ export function montaCenario(cena, render) {
   for (const [x, y, z, s, k] of [[-4, 3, 4, 3, '#ffd9a0'], [4, 2, 3, 1.4, '#a8502a'], [0, -4, 3, 1.6, '#553018']]) { const m = new T.Mesh(new T.SphereGeometry(s, 12, 8), new T.MeshBasicMaterial({ color: new T.Color(k).multiplyScalar(3) })); m.position.set(x, y, z); amb.add(m); }
   const pm = new T.PMREMGenerator(render), env = pm.fromScene(amb, .03).texture;
 
-  const tm = madeira(), map = tex(tm), bump = tex(tm, false); map.repeat.set(2, 2); bump.repeat.set(2, 2);
-  const mesa = new T.Mesh(new T.PlaneGeometry(9, 9), new T.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, roughness: .78, envMap: env, envMapIntensity: .25 }));
-  mesa.position.z = -.075; mesa.rotation.z = .06; mesa.receiveShadow = true; cena.add(mesa);
+  const tc = chao(), pedra = new T.Mesh(new T.PlaneGeometry(9, 9), new T.MeshStandardMaterial({ map: tex(tc), bumpMap: tex(tc, false), bumpScale: 3, roughness: .95 }));
+  pedra.position.z = -.075; pedra.receiveShadow = true; cena.add(pedra);
 
   const couroT = tela(512, 512, (c, w, h) => { c.fillStyle = '#26311f'; c.fillRect(0, 0, w, h); manchas(c, w, h, sorteio(5), [8, 10, 5], [8, 40, 130, 256], .5); manchas(c, w, h, sorteio(6), [120, 120, 76], [30, 160], .16); });
   const couro = new T.MeshStandardMaterial({ map: tex(couroT), bumpMap: tex(couroT, false), bumpScale: 2.5, roughness: .6, envMap: env, envMapIntensity: .3 });
@@ -54,20 +61,41 @@ export function montaCenario(cena, render) {
     for (const sx of [1, -1]) for (const sy of [1, -1]) { const m = new T.Mesh(gc, mc[i]); m.scale.set(-sx, sy, 1); m.position.set(sx * (cw - tam / 2), sy * (ch / 2 - tam / 2), -.002 + i * .0022); m.receiveShadow = true; cena.add(m); }
     for (const sy of [1, -1]) { const m = new T.Mesh(gt, mt[i]); m.position.set(0, sy * (ch / 2 - M / 2), -.002 + i * .0022); cena.add(m); }
   }
-  // tira de couro do fecho, à direita
-  const tira = new T.Mesh(new T.BoxGeometry(.5, .13, .018), new T.MeshStandardMaterial({ color: '#7a4a2c', bumpMap: couro.bumpMap, bumpScale: 2, roughness: .6 })); tira.position.set(cw + .24, .1, -.045); tira.castShadow = tira.receiveShadow = true; cena.add(tira);
-  const fiv = new T.Mesh(new T.BoxGeometry(.05, .17, .03), new T.MeshStandardMaterial({ color: '#b98d48', metalness: .95, roughness: .35, envMap: env })); fiv.position.set(cw + .06, .1, -.035); fiv.castShadow = true; cena.add(fiv);
-
-  // luz: janela projetada sobre a mesa
-  cena.add(new T.HemisphereLight('#ffe2b8', '#5a2a1c', 1.35));
-  const gobo = tela(96, 96, (c, w) => { c.fillStyle = '#5f5148'; c.fillRect(0, 0, w, w); c.translate(w / 2, w / 2); c.rotate(-.32); c.fillStyle = '#fff'; for (const [x, l] of [[-50, 47], [3, 50]]) c.fillRect(x, -60, l, 120); });
-  const janela = new T.CanvasTexture(tela(256, 256, c => { c.imageSmoothingQuality = 'high'; c.drawImage(gobo, 0, 0, 256, 256); })); janela.colorSpace = T.SRGBColorSpace; janela.minFilter = T.LinearFilter; janela.generateMipmaps = false;
-  const sol = new T.SpotLight('#ffdcae', 62, 0, .46, .7, 2); sol.position.set(-2.5, 1.9, 3.5); sol.target.position.set(0, 0, 0); sol.map = janela; sol.castShadow = true;
+  // luz: a janela se projeta sobre tudo, inclusive sobre a folha no ar
+  cena.add(new T.HemisphereLight('#a9b4b8', '#2a2320', .62));
+  const janela = new T.CanvasTexture(vitral()); janela.colorSpace = T.SRGBColorSpace; janela.minFilter = T.LinearFilter; janela.generateMipmaps = false;
+  const sol = new T.SpotLight('#ffe2b8', 78, 0, .46, .85, 2); sol.position.set(-2.5, 1.9, 3.5); sol.map = janela; sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048); sol.shadow.camera.near = 2; sol.shadow.camera.far = 8; sol.shadow.bias = -.0006; sol.shadow.normalBias = .012; sol.shadow.radius = 5; cena.add(sol, sol.target);
 
-  const n = 70, r = sorteio(77), p = new Float32Array(n * 3), b = []; for (let i = 0; i < n; i++) { b.push([r() * 3 - 1.5, r() * 2.2 - 1.1, .35 + r() * 1.1, r() * 6.3]); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
-  const grao = new T.CanvasTexture(tela(32, 32, c => { const q = c.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, '#fff'); q.addColorStop(1, '#fff0'); c.fillStyle = q; c.fillRect(0, 0, 32, 32); }));
-  const po = new T.Points(g, new T.PointsMaterial({ map: grao, size: .011, color: '#ffd9a0', transparent: true, opacity: .5, depthWrite: false, blending: T.AdditiveBlending })); po.frustumCulled = false; cena.add(po);
-  return t => { b.forEach(([x, y, z, f], i) => { p[i * 3] = x + Math.sin(t * .11 + f) * .16; p[i * 3 + 1] = y + Math.cos(t * .09 + f * 2) * .14; p[i * 3 + 2] = z + Math.sin(t * .13 + f * 3) * .12; }); g.attributes.position.needsUpdate = true; };
+  // ar: véus finos que recebem a mesma janela e desenham os feixes
+  const uni = { janela: { value: janela }, luz: { value: sol.shadow.matrix }, t: { value: 0 }, px: { value: 1000 }, forca: { value: 1 } };
+  const RAIO = `uniform sampler2D janela;uniform mat4 luz;uniform float t,forca;
+    float raio(vec3 p){vec4 q=luz*vec4(p,1.);vec2 u=q.xy/q.w;float d=length(u-.5)*2.;return texture2D(janela,clamp(u,0.,1.)).r*(1.-smoothstep(.35,1.,d))*forca;}`;
+  const ar = new T.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+    fragmentShader: `varying vec3 w;${RAIO}
+      float n(vec3 p){return .5+.25*(sin(p.x*2.3+t*.07+sin(p.y*1.7-t*.05))+sin(p.y*2.9-t*.06+p.z*3.+sin(p.x*1.9+t*.04)));}
+      void main(){gl_FragColor=vec4(vec3(1.,.86,.66)*raio(w)*n(w)*.017,1.);}` });
+  for (let i = 0; i < 7; i++) { const v = new T.Mesh(new T.PlaneGeometry(7, 7), ar); v.position.z = .45 + i * .27; v.renderOrder = 5; cena.add(v); }
+
+  // poeira: cada grão só acende quando atravessa um feixe
+  const n = 680, r = sorteio(77), pos = new Float32Array(n * 3), al = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { pos.set([r() * 3.6, r() * 3.8, r() * 2.3], i * 3); al.set([r(), r() ** 5], i * 2); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('al', new T.BufferAttribute(al, 2));
+  const po = new T.Points(g, new T.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    vertexShader: `attribute vec2 al;uniform float px;varying float a;${RAIO}
+      void main(){float f=al.x*6.283;vec3 p=position;
+        p.x+=t*(.012+.01*al.x)+sin(t*.19+f)*.09+sin(t*.43+f*3.)*.025;p.y+=-t*.007+cos(t*.16+f*2.)*.1;p.z+=-t*(.008+.008*al.x)+sin(t*.23+f*5.)*.05;
+        p=vec3(mod(p.x,3.6)-1.8,mod(p.y,3.8)-1.9,mod(p.z,2.3)+.12);
+        float borda=smoothstep(1.8,1.5,abs(p.x))*smoothstep(1.9,1.6,abs(p.y))*smoothstep(.12,.3,p.z)*smoothstep(2.42,2.1,p.z);
+        float l=raio(p);a=borda*(.05+l)*(.55+.45*sin(t*(.5+al.x)+f*7.))*mix(1.5,.34,al.y);
+        vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=px*mix(.0062,.038,al.y)*(.6+.8*fract(al.x*17.))/-m.z;}`,
+    fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.,.87,.66)*a*smoothstep(1.,.15,d),1.);}' }));
+  po.frustumCulled = false; po.renderOrder = 6; cena.add(po);
+
+  return { // a claridade respira e a janela se desloca bem devagar
+    tempo(t) { uni.t.value = t; uni.forca.value = .86 + .09 * Math.sin(t * .21) + .05 * Math.sin(t * .53 + 1); sol.intensity = 78 * uni.forca.value; },
+    balanco(t) { sol.target.position.set(Math.sin(t * .05) * .13, Math.sin(t * .037 + 1) * .07, 0); sol.updateMatrixWorld(); sol.target.updateMatrixWorld(); },
+    escala(px) { uni.px.value = px; },
+  };
 }

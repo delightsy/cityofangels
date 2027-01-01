@@ -9,15 +9,15 @@ Não há etapa de build. Para ver localmente, sirva a pasta e abra `http://local
 ## Como virar as páginas
 
 - Arraste a folha, clique nela ou use as setas do teclado.
-- No índice, clique numa gravura para folhear até ela.
-- No celular, a câmera lê uma página por vez.
+- No celular, a câmera mostra uma página por vez.
 
 ## Onde mexer
 
-- `js/bestiario.js`: nomes, textos e cores das criaturas
-- `js/gravuras.js`: desenho das gravuras
-- `js/paginas.js`: diagramação e ordem das páginas
+- `js/paginas.js`: papel, ornamentos e a lista de páginas (hoje em branco)
 - `js/livro.js`: física da virada (`dur` é a duração, `fracao` é a curva da folha)
-- `js/cenario.js`: mesa, capa, metais e luz
+- `js/cenario.js`: capa, metais, sombra da janela, feixes de luz e poeira
+- `js/som.js`: som do papel e trilha, gerados no navegador
 
-Usa three.js (MIT) e as fontes Uncial Antiqua e IM Fell English (OFL), incluídas no repositório.
+A trilha tenta tocar ao abrir. Navegadores que bloqueiam áudio automático a liberam no primeiro toque na tela.
+
+Usa three.js (MIT) e a fonte IM Fell English (OFL), incluídas no repositório.

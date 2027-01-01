@@ -153,8 +153,8 @@ class Maco {
 }
 
 export class Livro {
-  constructor({ paginas, textura, relevo, matBorda, aoMudar }) {
-    this.total = paginas / 2 - 1; this.textura = textura; this.aoMudar = aoMudar; this.grupo = new T.Group();
+  constructor({ paginas, textura, relevo, matBorda, aoMudar, aoPousar }) {
+    this.total = paginas / 2 - 1; this.textura = textura; this.aoMudar = aoMudar; this.aoPousar = aoPousar; this.grupo = new T.Group();
     this.dir = new Folha(relevo, false); this.esq = new Folha(relevo, false); this.dir.verso.visible = false; this.esq.frente.visible = false;
     this.macos = [new Maco(matBorda, 0), new Maco(matBorda, 1)];
     this.folhas = Array.from({ length: this.total }, () => { const f = new Folha(relevo, true); f.grupo.visible = false; f.ativa = false; this.grupo.add(f.grupo); return f; });
@@ -163,6 +163,8 @@ export class Livro {
     this.pd = perfil(.1); this.pe = perfil(.1); this.assenta();
   }
   get movendo() { return this.hi > this.lo || this.fila.length > 0; }
+  // rapidez somada das folhas no ar, para o som do papel
+  get agito() { let s = 0; for (let i = this.lo; i < this.hi; i++) s += Math.abs(this.folhas[i].v); return s; }
   ativa(i, lado) {
     const f = this.folhas[i]; if (f.ativa) return f;
     f.ativa = true; f.grupo.visible = true; f.comeca(lado, lado ? this.pe : this.pd); this.poe(f.frente, 2 * i + 1); this.poe(f.verso, 2 * i + 2);
@@ -191,9 +193,10 @@ export class Livro {
     if (this.fila.length && (this.espera -= dt) <= 0) { const n = this.fila.length; this.passa(this.fila.shift(), 1, 1.05); this.espera = n > 1 ? .11 : 0; }
     if (this.hi <= this.lo) return;
     this.resto = Math.min(this.resto + dt, .06); const at = this.folhas.slice(this.lo, this.hi);
-    this.espessuras();
+    const antes = at.map(f => f.p); this.espessuras();
     while (this.resto >= PASSO) { this.resto -= PASSO;
       at.forEach((f, i) => { if (f.preso) { const a = f.p; f.p += (f.mao - f.p) * (1 - Math.exp(-PASSO * 22)); f.v += ((f.p - a) / PASSO - f.v) * .06; } else f.conduz(PASSO); f.simula(this.pd, this.pe, at[i - 1]); }); }
+    at.forEach((f, i) => { if (f.traj && (antes[i] - .9) * (f.p - .9) < 0 && f.alvo || f.traj && (antes[i] - .1) * (f.p - .1) < 0 && !f.alvo) this.aoPousar(f); });
     at.forEach((f, i) => f.forma(this.ed, this.ee, .003 + .002 * (f.p < .5 ? at.length - i : i + 1)));
     this.macos[0].atualiza(this.ed); this.macos[1].atualiza(this.ee); this.dir.deita(this.pd, 0); this.esq.deita(this.pe, 1);
     this.esq.oclui(at[0], 1); this.dir.oclui(at[at.length - 1], 0); this.mexeu = true;
