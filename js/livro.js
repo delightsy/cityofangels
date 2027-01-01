@@ -35,8 +35,8 @@ function papel(verso, movel, relevo) {
     s.uniforms.calma = m.userData.calma;
     // sobre o texto a cor do vitral se dilui e as sombras do chumbo clareiam; nas margens ela resiste
     const vitral = T.ShaderChunk.lights_fragment_begin.replace('directLight.color = inSpotLightMap', `{ vec2 m = abs(vPag - .5) * 2.; float miolo = (1. - smoothstep(.62, 1., m.x)) * (1. - smoothstep(.66, 1., m.y));
-      vec3 v = spotColor.rgb; float l = dot(v, vec3(.3, .5, .2)); vec3 sereno = vec3(.6 + .34 * l) * mix(vec3(1.), .55 + .9 * v / max(l * 2.2, .25), mix(.34, .12, miolo));
-      spotColor.rgb = mix(v * 1.25 + .03, mix(mix(sereno, v, .32), sereno, miolo), calma); }
+      vec3 v = spotColor.rgb; float l = dot(v, vec3(.3, .5, .2)); vec3 sereno = vec3(.7 + .18 * l) * mix(vec3(1.), .55 + .9 * v / max(l * 2.2, .25), mix(.5, .2, miolo));
+      spotColor.rgb = mix(v * 1.45 + .03, mix(mix(sereno, v, .32), sereno, miolo), calma); }
       directLight.color = inSpotLightMap`);
     if (!vitral.includes('sereno')) console.error('trecho de luz do three.js mudou');
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float ${verso ? 'aoV' : 'aoF'};varying float vAo;varying float vS;varying vec2 vPag;`)

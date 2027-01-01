@@ -1,6 +1,7 @@
 // Um lugar que não se mostra: pedra que some no escuro, capa do livro, luz de janela e poeira.
 import * as T from '../vendor/three.module.min.js';
 import { sorteio, manchas } from './paginas.js';
+import { vitral } from './vitral.js';
 import { LARG, ALT } from './livro.js';
 
 const tela = (w, h, f) => { const t = Object.assign(document.createElement('canvas'), { width: w, height: h }); f(t.getContext('2d'), w, h); return t; };
@@ -8,31 +9,6 @@ const tex = (t, cor = true) => { const x = new T.CanvasTexture(t); if (cor) x.co
 
 export const relevoPapel = () => tex(tela(512, 512, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); manchas(c, w, h, sorteio(3), [255, 255, 255], [7, 30, 120, 300], .2); manchas(c, w, h, sorteio(4), [0, 0, 0], [9, 50, 200], .2); }), false);
 export const bordaFolhas = () => tex(tela(64, 512, (c, w, h) => { const r = sorteio(9); for (let y = 0; y < h; y++) { const v = r(); c.fillStyle = `hsl(${32 + r() * 6} ${34 + r() * 10}% ${v > .72 ? 26 + r() * 14 : 52 + r() * 20}%)`; c.fillRect(0, y, w, 1); } }));
-
-// a luz do vitral: lancetas góticas com rosácea no alto, medalhões, losangos e chumbo entre os vidros
-function vitral() {
-  const N = 1024, CH = '#0b090c', r = sorteio(12), RUBI = ['#ff1f2e', '#d90f2a', '#ff4a3a'], AZUL = ['#1f4dff', '#1a2fd8', '#3a86ff'], AMBAR = ['#ffb52a', '#ffd15c', '#ff8f1f'], VIOLETA = ['#8a3cff', '#b14cff'], VERDE = ['#19b07a', '#3fd0a0'];
-  const um = l => l[r() * l.length | 0];
-  const t = tela(N, N, (c, w) => {
-    c.fillStyle = CH; c.fillRect(0, 0, w, w); c.translate(w / 2, w / 2); c.transform(1, -.2, .1, 1, 0, 0);
-    const passo = 196, topo = -150, base = 470;
-    const vidro = (cor, faz) => { c.beginPath(); faz(); c.fillStyle = cor; c.fill(); c.lineWidth = 7; c.strokeStyle = CH; c.stroke(); };
-    for (let i = -3; i < 3; i++) {
-      const x = i * passo + 16, l = passo - 32, m = x + l / 2, fundo = i % 2 ? AZUL : RUBI, outro = i % 2 ? RUBI : AZUL;
-      c.save(); c.beginPath(); c.moveTo(x, base); c.lineTo(x, topo); c.quadraticCurveTo(x + 6, topo - 130, m, topo - 200); c.quadraticCurveTo(x + l - 6, topo - 130, x + l, topo); c.lineTo(x + l, base); c.clip();
-      c.fillStyle = um(fundo); c.fillRect(x, topo - 210, l, 900);
-      for (let y = topo - 200, j = 0; y < base; y += 41, j++) for (let k = -1; k < 5; k++) { const px = x + k * 41 + (j % 2) * 20; vidro(r() > .8 ? um(VIOLETA) : um(fundo), () => { c.moveTo(px, y - 41); c.lineTo(px + 20, y); c.lineTo(px, y + 41); c.lineTo(px - 20, y); c.closePath(); }); }
-      for (let y = topo; y < base; y += 34) for (const q of [x, x + l - 19]) vidro(um((y / 34 | 0) % 2 ? AMBAR : outro), () => c.rect(q, y, 19, 34));
-      for (const [y, R] of [[topo - 62, 52], [topo + 105, 58], [topo + 275, 58], [topo + 445, 58]]) {
-        vidro(um(AMBAR), () => c.arc(m, y, R, 0, 7)); vidro(um(outro), () => c.arc(m, y, R - 11, 0, 7));
-        for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; vidro(k % 2 ? um(AMBAR) : um(k % 4 ? VERDE : ['#fff0cf']), () => c.ellipse(m + Math.cos(a) * R * .46, y + Math.sin(a) * R * .46, R * .3, R * .15, a, 0, 7)); }
-        vidro('#fff3d6', () => c.arc(m, y, R * .17, 0, 7));
-      }
-      c.fillStyle = CH; for (const y of [topo + 20, topo + 190, topo + 360]) c.fillRect(x, y - 6, l, 12); c.restore();
-    }
-  });
-  return tela(N, N, c => { const n = 32; for (let i = 0; i < n; i++) { const a = i * 2.4, d = Math.sqrt(i / n) * 6; c.globalAlpha = 1 / (i + 1); c.drawImage(t, Math.cos(a) * d, Math.sin(a) * d); } });
-}
 
 export function montaCenario(cena, render) {
   // ambiente para os reflexos do latão
