@@ -12,7 +12,6 @@ const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 const NIVEIS = [[2, 7, 2048], [2, 4, 2048], [1.6, 3, 1536], [1.25, 2, 1024], [1, 2, 1024]];
 
 async function abre() {
-  await document.fonts.load('40px "IM Fell English"', 'Açã').catch(() => {});
   const render = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   render.outputColorSpace = T.SRGBColorSpace; render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05;
   render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap; render.shadowMap.autoUpdate = false;
