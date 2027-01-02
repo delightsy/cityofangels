@@ -54,6 +54,13 @@ function papel(verso, movel, relevo) {
   return m;
 }
 
+const onda = (t, m, l) => { const q = (t - m) / l; return Math.abs(q) < 1 ? (.5 + .5 * Math.cos(PI * q)) : 0; };
+// brisas: `sopro` só levanta o canto; `quase` ergue a folha, hesita no alto e desiste. força(t) vai de 0 a 1
+const BRISAS = {
+  sopro: { D: 3.4, sobe: 0, curva: .78, forca: t => .55 * onda(t, .9, .9) + onda(t, 1.9, 1.4) },
+  quase: { D: 6.4, sobe: .055, curva: .62, forca: t => .38 * onda(t, .9, .9) + .8 * onda(t, 2.6, 1.3) + onda(t, 3.9, 1.5) + .22 * onda(t, 5.5, .8) },
+};
+
 class Folha {
   constructor(relevo, movel) {
     this.geo = geometria(); this.movel = movel; this.pos = this.geo.attributes.position.array;
@@ -63,9 +70,9 @@ class Folha {
     this.frente.castShadow = movel;
     // ângulo e velocidade por segmento, na borda de baixo [0] e na de cima [1]
     this.ang = [new Float32Array(COL), new Float32Array(COL)]; this.vel = [new Float32Array(COL), new Float32Array(COL)];
-    this.desvio = new Float32Array(COL); this.p = 0; this.v = 0; this.alvo = 1; this.canto = 1; this.traj = null; this.preso = false;
+    this.desvio = new Float32Array(COL); this.p = 0; this.v = 0; this.alvo = 1; this.canto = 1; this.traj = null; this.preso = false; this.vento = null;
   }
-  comeca(lado, pf) { this.p = lado; this.v = 0; this.traj = null; this.preso = false; for (const a of this.ang) for (let i = 0; i < COL; i++) a[i] = lado ? PI - pf.a[i] : pf.a[i]; for (const v of this.vel) v.fill(0); }
+  comeca(lado, pf) { this.vento = null; this.alvo = lado; this.p = lado; this.v = 0; this.traj = null; this.preso = false; for (const a of this.ang) for (let i = 0; i < COL; i++) a[i] = lado ? PI - pf.a[i] : pf.a[i]; for (const v of this.vel) v.fill(0); }
   // quíntica que respeita a velocidade com que a folha foi solta
   solta(alvo, dur) {
     this.alvo = alvo; this.preso = false; const p0 = this.p, d = alvo - p0, D = dur * (.5 + .5 * Math.abs(d)), v = lim(this.v, -3, 3) * D;
@@ -76,6 +83,13 @@ class Folha {
     q.t += dt; const t = lim(q.t / q.D), a = this.p;
     this.p = lim(q.p0 + q.v * t + (10 * q.d - 6 * q.v) * t ** 3 + (8 * q.v - 15 * q.d) * t ** 4 + (6 * q.d - 3 * q.v) * t ** 5);
     this.v = (this.p - a) / dt; if (t >= 1) { this.p = this.alvo; this.v = 0; this.traj = null; }
+  }
+  sopra(tipo, lado, vigor, canto) { this.vento = { ...BRISAS[tipo], t: 0, s: lado ? -1 : 1, lado, vigor, canto, k: 1, f: 0 }; }
+  venta(dt) { // a brisa empurra por baixo; se a mão ou uma virada entra, ela cede
+    const w = this.vento; if (!w) return;
+    w.t += dt; if (w.cede) w.k *= Math.exp(-dt * 7); w.f = w.forca(w.t) * w.vigor * w.k;
+    if (w.sobe && !this.traj && !this.preso) { const a = this.p; this.p = w.lado + w.s * w.sobe * Math.min(w.f, 1.1) ** 1.4; this.v = (this.p - a) / dt; }
+    if (w.t > w.D || w.k < .01) { if (!this.traj && !this.preso) { this.p = w.lado; this.v = 0; } this.vento = null; }
   }
   // fração da meia-volta para o segmento i, na borda b
   fracao(p, i, b, arco) {
@@ -88,6 +102,10 @@ class Folha {
       const A = this.ang[b], V = this.vel[b], lim0 = antes && antes.ang[b];
       const D = this.desvio; // distância de cada segmento até a forma que a mão pede
       for (let i = 0; i < COL; i++) { const r = pd.a[i]; D[i] = r + (PI - pe.a[i] - r) * this.fracao(this.p, i, b, arco) - A[i]; }
+      const w = this.vento; if (w && w.f > .001) { // pressão maior na borda solta e num dos cantos, com um tremor que corre pelo papel
+        const q = w.f * w.curva * (1 + (b ? -w.canto : w.canto) * .55);
+        for (let i = 0; i < COL; i++) { const u = U[i]; D[i] += w.s * q * u ** 2.2 * (1 + .2 * Math.sin(w.t * 9.5 - u * 5 + b * .9) + .1 * Math.sin(w.t * 17 - u * 8)); }
+      }
       for (let i = 0; i < COL; i++) {
         const e = D[i ? i - 1 : 0], d = D[i < COL - 1 ? i + 1 : i];
         V[i] += (MOLA[i] * D[i] - FREIO[i] * V[i] + 3600 * (2 * D[i] - e - d)) * PASSO;
@@ -96,7 +114,7 @@ class Folha {
     }
   }
   quieta(pd, pe) {
-    if (this.traj || this.preso) return false;
+    if (this.traj || this.preso || this.vento) return false;
     for (let b = 0; b < 2; b++) for (let i = 0; i < COL; i += 5) { const alvo = this.alvo ? PI - pe.a[i] : pd.a[i]; if (Math.abs(this.ang[b][i] - alvo) > .006 || Math.abs(this.vel[b][i]) > .06) return false; }
     return true;
   }
@@ -175,7 +193,8 @@ export class Livro {
   get noAr() { const f = this.atual; return f?.ativa && (f.traj || f.preso) ? f : null; }
   get movendo() { return this.hi > this.lo || this.fila.length > 0; }
   // rapidez somada das folhas no ar, para o som do papel
-  get agito() { let s = 0; for (let i = this.lo; i < this.hi; i++) s += Math.abs(this.folhas[i].v); return s; }
+  get agito() { let s = 0; for (let i = this.lo; i < this.hi; i++) { const f = this.folhas[i]; s += Math.abs(f.v) + (f.vento ? f.vento.f * .22 : 0); } return s; }
+  get brisa() { let s = 0; for (let i = this.lo; i < this.hi; i++) s = Math.max(s, this.folhas[i].vento?.f || 0); return s; }
   ativa(i, lado) {
     const f = this.folhas[i]; if (f.ativa) { this.atual = f; return f; }
     this.atual = f; f.ativa = true; f.grupo.visible = true; f.comeca(lado, lado ? this.pe : this.pd); this.poe(f.frente, 2 * i + 1); this.poe(f.verso, 2 * i + 2);
@@ -183,16 +202,21 @@ export class Livro {
   }
   poe(malha, i) { const t = this.textura(i); if (malha.material.map !== t) { const novo = !malha.material.map; malha.material.map = t; if (novo) malha.material.needsUpdate = true; } }
   paradas() { this.poe(this.esq.verso, 2 * this.lo); this.poe(this.dir.frente, 2 * this.hi + 1); }
+  sopra(tipo, lado, vigor = 1, canto = 1) { // só com o livro em repouso
+    const i = lado ? this.abertura - 1 : this.abertura; if (this.movendo || i < 0 || i >= this.total) return false;
+    this.ativa(i, lado).sopra(tipo, lado, vigor, canto); return true;
+  }
+  cala() { for (let i = this.lo; i < this.hi; i++) if (this.folhas[i].vento) this.folhas[i].vento.cede = true; }
   passa(sentido, canto = 1, dur = this.dur) {
     const i = sentido > 0 ? this.abertura : this.abertura - 1; if (i < 0 || i >= this.total) return false;
-    const f = this.ativa(i, sentido > 0 ? 0 : 1); if (!f.traj && Math.abs(f.v) < .2) f.canto = canto; f.solta(sentido > 0 ? 1 : 0, dur);
+    this.cala(); const f = this.ativa(i, sentido > 0 ? 0 : 1); if (!f.traj && Math.abs(f.v) < .2) f.canto = canto; f.solta(sentido > 0 ? 1 : 0, dur);
     this.abertura += sentido; this.aoMudar(this.abertura); return true;
   }
   vaiPara(n) { const d = n - this.abertura - this.fila.reduce((a, b) => a + b, 0); for (let i = 0; i < Math.abs(d); i++) this.fila.push(Math.sign(d)); }
   salta(n) { for (const f of this.folhas) { f.ativa = false; f.grupo.visible = false; } this.fila = []; this.lo = this.hi = this.abertura = lim(n, 0, this.total); this.assenta(); this.aoMudar(this.abertura); }
   segura(sentido, canto) { // começa a arrastar
     const i = sentido > 0 ? this.abertura : this.abertura - 1; if (i < 0 || i >= this.total) return null;
-    const f = this.ativa(i, sentido > 0 ? 0 : 1); f.traj = null; f.preso = true; f.canto = canto; f.mao = f.p; return f;
+    this.cala(); const f = this.ativa(i, sentido > 0 ? 0 : 1); f.traj = null; f.preso = true; f.canto = canto; f.mao = f.p; return f;
   }
   larga(f, peteleco = 0) { // peteleco: gesto curto e rápido decide pelo sentido, não pela distância
     const i = this.folhas.indexOf(f), era = i < this.abertura ? 1 : 0, futuro = f.p + f.v * .22, alvo = peteleco ? +(peteleco > 0) : futuro > .5 ? 1 : 0;
@@ -206,9 +230,9 @@ export class Livro {
     this.resto = Math.min(this.resto + dt, .06); const at = this.folhas.slice(this.lo, this.hi);
     const antes = at.map(f => f.p); this.espessuras();
     while (this.resto >= PASSO) { this.resto -= PASSO;
-      at.forEach((f, i) => { if (f.preso) { const a = f.p; f.p += (f.mao - f.p) * (1 - Math.exp(-PASSO * 22)); f.v += ((f.p - a) / PASSO - f.v) * .06; } else f.conduz(PASSO); f.simula(this.pd, this.pe, at[i - 1]); }); }
+      at.forEach((f, i) => { f.venta(PASSO); if (f.preso) { const a = f.p; f.p += (f.mao - f.p) * (1 - Math.exp(-PASSO * 22)); f.v += ((f.p - a) / PASSO - f.v) * .06; } else f.conduz(PASSO); f.simula(this.pd, this.pe, at[i - 1]); }); }
     at.forEach((f, i) => { if (f.traj && (antes[i] - .9) * (f.p - .9) < 0 && f.alvo || f.traj && (antes[i] - .1) * (f.p - .1) < 0 && !f.alvo) this.aoPousar(f); });
-    for (const f of at) { const c = 1 - Math.min(1, Math.sin(PI * f.p) * 1.25); for (const m of [f.frente, f.verso]) m.material.userData.calma.value = c; }
+    for (const f of at) { const c = 1 - Math.min(1, Math.sin(PI * f.p) * 1.25 + (f.vento?.f || 0) * .3); for (const m of [f.frente, f.verso]) m.material.userData.calma.value = c; }
     at.forEach((f, i) => f.forma(this.ed, this.ee, .003 + .002 * (f.p < .5 ? at.length - i : i + 1)));
     this.macos[0].atualiza(this.ed); this.macos[1].atualiza(this.ee); this.dir.deita(this.pd, 0); this.esq.deita(this.pe, 1);
     this.esq.oclui(at[0], 1); this.dir.oclui(at[at.length - 1], 0); this.mexeu = true;

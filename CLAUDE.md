@@ -27,3 +27,7 @@ Metal sempre prateado, nunca dourado. Capa e forro lisos, sem estampa. Nada de t
 ## Luz do vitral
 
 A projeção segue a física: parede de janelas separadas por pedra escura, raios paralelos, mesa inclinada, penumbra que cresce com a distância (`js/vitral.js`). Nunca cobrir a tela com janelas coladas, como papel de parede. A sombra do livro é forte. Os reflexos fantasmas no escuro (véus e reflexo de lente em `js/cenario.js`) são a parte preferida do site: não reduzir. Prata sempre velha e escurecida, nunca brilhante.
+
+## Brisa
+
+Sopros leves mexem a folha quando o livro está parado (`BRISAS` em `js/livro.js`, ritmo em `js/main.js`); de vez em quando um quase vira a folha, mas nunca vira. A mão de quem lê sempre vence a brisa.

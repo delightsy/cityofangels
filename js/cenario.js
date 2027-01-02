@@ -30,7 +30,7 @@ export function montaCenario(cena, render, vitrais) {
   sol.shadow.mapSize.set(2048, 2048); sol.shadow.camera.near = 2; sol.shadow.camera.far = 8; sol.shadow.bias = -.0006; sol.shadow.normalBias = .012; sol.shadow.radius = 5; cena.add(sol, sol.target);
 
   // ar: véus finos que recebem a mesma janela e desenham os feixes
-  const uni = { janela: { value: janela }, luz: { value: sol.shadow.matrix }, t: { value: 0 }, px: { value: 1000 }, veu: { value: .017 }, forca: { value: 1 } };
+  const uni = { janela: { value: janela }, luz: { value: sol.shadow.matrix }, t: { value: 0 }, px: { value: 1000 }, veu: { value: .017 }, sopro: { value: 0 }, forca: { value: 1 } };
   const RAIO = `uniform sampler2D janela;uniform mat4 luz;uniform float t,forca;
     vec3 raio(vec3 p){vec4 q=luz*vec4(p,1.);vec2 u=q.xy/q.w;float d=length(u-.5)*2.;return texture2D(janela,clamp(u,0.,1.)).rgb*(1.-smoothstep(.6,1.,d))*forca;}`;
   const ar = new T.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneMinusDstColorFactor, blendDst: T.OneFactor /* soma no escuro, some sobre o papel claro */,
@@ -45,9 +45,9 @@ export function montaCenario(cena, render, vitrais) {
   for (let i = 0; i < n; i++) { pos.set([r() * 3.6, r() * 3.8, r() * 2.3], i * 3); al.set([r(), r() ** 5], i * 2); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('al', new T.BufferAttribute(al, 2));
   const po = new T.Points(g, new T.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `attribute vec2 al;uniform float px;varying vec3 a;${RAIO}
+    vertexShader: `attribute vec2 al;uniform float px,sopro;varying vec3 a;${RAIO}
       void main(){float f=al.x*6.283;vec3 p=position;
-        p.x+=t*(.012+.01*al.x)+sin(t*.19+f)*.09+sin(t*.43+f*3.)*.025;p.y+=-t*.007+cos(t*.16+f*2.)*.1;p.z+=-t*(.008+.008*al.x)+sin(t*.23+f*5.)*.05;
+        p.x+=sopro*(.5+al.x);p.z+=sopro*.3*al.x;p.x+=t*(.012+.01*al.x)+sin(t*.19+f)*.09+sin(t*.43+f*3.)*.025;p.y+=-t*.007+cos(t*.16+f*2.)*.1;p.z+=-t*(.008+.008*al.x)+sin(t*.23+f*5.)*.05;
         p=vec3(mod(p.x,3.6)-1.8,mod(p.y,3.8)-1.9,mod(p.z,2.3)+.12);
         float borda=smoothstep(1.8,1.5,abs(p.x))*smoothstep(1.9,1.6,abs(p.y))*smoothstep(.12,.3,p.z)*smoothstep(2.42,2.1,p.z);
         vec3 l=raio(p);l=mix(l,vec3(1.,.85,.62)*max(l.r,max(l.g,l.b)),.45);a=borda*(.07+l*2.2)*(.55+.45*sin(t*(.5+al.x)+f*7.))*mix(1.5,.34,al.y);
@@ -78,6 +78,7 @@ export function montaCenario(cena, render, vitrais) {
       veus.forEach((v, i) => { v.visible = i < camadas; v.position.z = .45 + i * 1.62 / Math.max(camadas - 1, 1); }); uni.veu.value = .42 / camadas;
       if (sol.shadow.mapSize.x !== sombra) { sol.shadow.mapSize.set(sombra, sombra); sol.shadow.map?.dispose(); sol.shadow.map = null; }
     },
+    vento(f, dt) { uni.sopro.value += f * dt * .2; }, // a mesma brisa leva a poeira
     lente(asp, x, y) { fl.asp.value = asp; fl.foco.value.set(x, y); },
     escala(px) { uni.px.value = px; },
   };

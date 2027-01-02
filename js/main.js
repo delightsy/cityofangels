@@ -97,7 +97,7 @@ async function abre() {
   let chegada = calmo.matches ? 1 : 0; const suave = () => 1 - (1 - chegada) ** 3 * (1 + 3 * chegada);
   let ultimo = 0, sombra = 3, quadros = 0;
   const desenha = dt => {
-    livro.quadro(dt); som.papel(livro.agito); if (livro.mexeu) { sombra = 2; livro.mexeu = false; } if (sombra > 0) { render.shadowMap.needsUpdate = true; sombra--; }
+    livro.quadro(dt); som.papel(livro.agito); som.brisa(livro.brisa); lugar.vento(livro.brisa, dt); if (livro.mexeu) { sombra = 2; livro.mexeu = false; } if (sombra > 0) { render.shadowMap.needsUpdate = true; sombra--; }
     const k = 1 - Math.exp(-dt * 3.6), q = calmo.matches ? 0 : 1; 
     // em pé, a câmera acompanha a folha de uma página à outra e recua no auge, para ela caber na tela
     const f = retrato && livro.noAr, s = f ? lim((f.p - .12) / .8, 0, 1) : 0, foco = !retrato ? 0 : f ? .5 - s * s * (3 - 2 * s) : lim(lado * .5 + cam.puxa, -.6, .6);
@@ -116,11 +116,20 @@ async function abre() {
     if (m < 21 || nivel === NIVEIS.length - 1) { medida.fim = m >= 21; medida.antes = 0; return; }
     medida.antes = m; muda = nivel + 1;
   };
+  // brisa: sopros leves de vez em quando e, mais raro, um que quase vira a folha. Nunca vira.
+  let proximo = 3, sopros = 0; // segundos de sossego até o próximo
+  const brisa = dt => {
+    if (calmo.matches || chegada < 1 || mao || livro.movendo) { if (mao || livro.noAr) proximo = Math.max(proximo, 5); return; }
+    if ((proximo -= dt) > 0) return;
+    const quase = ++sopros % 4 === 3, lados = retrato ? [+(lado < 0)] : Math.random() < .5 ? [0, 1] : [1, 0];
+    for (const l of lados) if (livro.sopra(quase ? 'quase' : 'sopro', l, .7 + Math.random() * .3, Math.random() < .7 ? 1 : -.8)) break;
+    proximo = 6 + Math.random() * 9;
+  };
   let ativo = false;
   const laco = t => {
     const ms = t - ultimo, mexe = chegada < 1 || livro.movendo || !!mao || Math.abs(cam.x - (retrato ? lado * .5 : 0)) > .002;
     if (!mexe && muda >= 0) { ajusta(muda); muda = -1; } if (mexe && muda < 0 && ativo && chegada === 1) avalia(ms); ativo = mexe; ultimo = t;
-    if (!calmo.matches) { lugar.tempo(t / 1000, .3 + .7 * suave()); if (mexe || quadros++ % 3 === 0) { lugar.balanco(t / 1000); sombra = Math.max(sombra, 1); } } desenha(Math.min(ms / 1000, .05));
+    if (!calmo.matches) { lugar.tempo(t / 1000, .3 + .7 * suave()); if (mexe || quadros++ % 3 === 0) { lugar.balanco(t / 1000); sombra = Math.max(sombra, 1); } } brisa(Math.min(ms / 1000, .05)); desenha(Math.min(ms / 1000, .05));
   };
   lugar.tempo(0); lugar.balanco(0); desenha(.016); render.setAnimationLoop(laco); document.body.classList.add('pronto');
   window.livro = { livro, chega: v => chegada = v, desenha, vira, vai, som, lugar, ajusta, get estado() { return [livro.lo, livro.hi, livro.abertura, lado, nivel].join(); }, pausa: () => render.setAnimationLoop(null), camera };

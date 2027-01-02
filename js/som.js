@@ -55,8 +55,10 @@ export class Papel {
       for (let k = 0; k < 900; k++) { const a = Math.random() * n | 0, l = sr * entre(.0008, .009), v = Math.random() ** 5; for (let i = 0; i < l * 4 && a + i < n; i++) d[a + i] += (Math.random() * 2 - 1) * v * Math.exp(-i / l); } });
     const ruido = this.ruido = sopro(ctx, 3, 1, (d, n) => { for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; });
     this.cor = filtro(ctx, 'bandpass', 2600, .45, this.atrito); laco(ctx, fibra, filtro(ctx, 'highpass', 700, .5, this.cor));
+    this.brisa = ganho(ctx, 0, saida); this.sibilo = filtro(ctx, 'bandpass', 320, .9, this.brisa); laco(ctx, ruido, this.sibilo);
     this.ar = filtro(ctx, 'bandpass', 700, .7, this.vento); laco(ctx, ruido, this.ar); this.saida = saida;
   }
+  venta(f) { const t = this.ctx.currentTime; this.brisa.gain.setTargetAtTime(f * .2, t, .25); this.sibilo.frequency.setTargetAtTime(260 + 300 * f, t, .3); }
   move(v) { // v: meias-voltas por segundo
     const t = this.ctx.currentTime, k = Math.min(1, v / 1.7), r = v > .02 ? .025 : .07;
     this.atrito.gain.setTargetAtTime(k ** 1.1 * 1.1, t, r); this.vento.gain.setTargetAtTime(k ** 2 * .16, t, r);
@@ -87,6 +89,7 @@ export class Som {
     escuta(); tenta(); comeca();
     document.addEventListener('visibilitychange', () => document.hidden ? ctx.suspend() : tenta());
   }
+  brisa(f) { if (this.ctx?.state === 'running') this.folha.venta(f); }
   papel(v) { if (this.ctx?.state === 'running') this.folha.move(v); }
   pousa() { if (this.ctx?.state === 'running') this.folha.pousa(); }
 }
