@@ -23,3 +23,7 @@ Quase todo mundo abre o site no celular, em pé. Toda decisão parte daí; o com
 ## Corpo do livro
 
 Metal sempre prateado, nunca dourado. Capa e forro lisos, sem estampa. Nada de textura rachada ou granulada à vista. O vitral do fundo precisa encher a tela toda, também na abertura inclinada.
+
+## Luz do vitral
+
+A projeção segue a física: parede de janelas separadas por pedra escura, raios paralelos, mesa inclinada, penumbra que cresce com a distância (`js/vitral.js`). Nunca cobrir a tela com janelas coladas, como papel de parede. A sombra do livro é forte. Os reflexos fantasmas no escuro (véus e reflexo de lente em `js/cenario.js`) são a parte preferida do site: não reduzir. Prata sempre velha e escurecida, nunca brilhante.

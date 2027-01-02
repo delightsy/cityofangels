@@ -46,9 +46,9 @@ function canto(c, x, y, sx, sy, s, cor) {
 }
 function cantos(c, m = 62, s = .86) { for (const [x, y, a, b] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) canto(c, x, y, a, b, s, '#96552b'); }
 const guarda = { desenha(c) { // forro da capa: veludo liso e escuro, com um filete de prata
-  const r = sorteio(7); c.fillStyle = '#7a2740'; c.fillRect(0, 0, W, H); manchas(c, W, H, r, [30, 6, 16], [3, 6], .3); manchas(c, W, H, r, [120, 50, 70], [620], .07);
-  const g = c.createRadialGradient(W / 2, H / 2, H * .1, W / 2, H / 2, H * .62); g.addColorStop(0, '#a03c5830'); g.addColorStop(1, '#1c060d99'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  c.strokeStyle = '#c3c8d2'; c.globalAlpha = .8; c.lineWidth = 5; c.strokeRect(70, 70, W - 140, H - 140); c.globalAlpha = .45; c.lineWidth = 2; c.strokeRect(86, 86, W - 172, H - 172); c.globalAlpha = 1;
+  const r = sorteio(7); c.fillStyle = '#4b1c28'; c.fillRect(0, 0, W, H); manchas(c, W, H, r, [30, 6, 16], [3, 6], .3); manchas(c, W, H, r, [190, 130, 110], [9, 40, 210], .13);
+  const g = c.createRadialGradient(W / 2, H / 2, H * .1, W / 2, H / 2, H * .62); g.addColorStop(0, '#6e304030'); g.addColorStop(1, '#1c060d99'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.strokeStyle = '#8f8a82'; c.globalAlpha = .8; c.lineWidth = 5; c.strokeRect(70, 70, W - 140, H - 140); c.globalAlpha = .45; c.lineWidth = 2; c.strokeRect(86, 86, W - 172, H - 172); c.globalAlpha = 1;
 } };
 // Cada página nova entra aqui como { nome, desenha(c) }; null é uma página em branco.
 // pares = página esquerda, ímpares = página direita

@@ -1,7 +1,7 @@
 // O corpo do livro: pastas de couro, cantoneiras e fechos de prata com granadas, filete, cabeceado e fita.
 // Tudo é geometria de verdade, para a prata brilhar e as bordas ficarem limpas em qualquer tela.
 import * as T from '../vendor/three.module.min.js';
-import { sorteio } from './paginas.js';
+import { sorteio, manchas } from './paginas.js';
 import { LARG, ALT } from './livro.js';
 
 const M = .1, CW = LARG + M, CH = ALT + M * 2, E = .06, TOPO = -.004, PI = Math.PI;
@@ -65,9 +65,12 @@ export function corpoDoLivro(render) {
   const poe = (geo, m, sombra = true) => { const x = new T.Mesh(geo, m); x.castShadow = sombra; x.receiveShadow = true; g.add(x); return x; };
 
   const grao = graoCouro();
-  const couro = mat({ color: '#4a1a28', bumpMap: grao, bumpScale: .7, roughness: .42 }, .7);
-  const escura = mat({ color: '#9aa0ab', metalness: 1, roughness: .3, bumpMap: ondas(), bumpScale: 2.6 }, .8), prata = mat({ color: '#d5dae2', metalness: 1, roughness: .24 }, .95);
-  const granada = mat({ color: '#6d0016', roughness: .06, metalness: .15, emissive: '#2a0006' }, 1.6);
+  // uso: o escuro da prata velha e o couro esfregado pelas mãos
+  const gasto = (fundo, cores, rep) => { const t = Object.assign(document.createElement('canvas'), { width: 512, height: 512 }), c = t.getContext('2d'), r = sorteio(21); c.fillStyle = fundo; c.fillRect(0, 0, 512, 512); for (const [cor, f, a] of cores) manchas(c, 512, 512, r, cor, f, a); const x = new T.CanvasTexture(t); x.colorSpace = T.SRGBColorSpace; x.wrapS = x.wrapT = T.RepeatWrapping; x.repeat.set(rep, rep); return x; };
+  const patina = gasto('#a9a49a', [[[28, 22, 18], [5, 11, 24], .5], [[70, 52, 34], [7, 40], .3]], 1.6), usado = gasto('#b9b0aa', [[[20, 10, 10], [4, 9], .4], [[255, 226, 200], [13, 60, 180], .3]], .9);
+  const couro = mat({ color: '#45202a', map: usado, bumpMap: grao, bumpScale: .8, roughness: .56 }, .5);
+  const escura = mat({ color: '#d2cdc4', map: patina, metalness: .95, roughness: .44, bumpMap: ondas(), bumpScale: 2 }, .85), prata = mat({ color: '#bdb7ad', metalness: 1, roughness: .38 }, .72);
+  const granada = mat({ color: '#4a0a14', roughness: .16, metalness: .1, emissive: '#120003' }, .9);
 
   // pastas com cantos arredondados, borda boleada e vinco junto à lombada
   const R = .035, x0 = .062, pasta = new T.Shape(); pasta.moveTo(x0, -CH / 2); pasta.lineTo(CW - R, -CH / 2); pasta.quadraticCurveTo(CW, -CH / 2, CW, -CH / 2 + R); pasta.lineTo(CW, CH / 2 - R); pasta.quadraticCurveTo(CW, CH / 2, CW - R, CH / 2); pasta.lineTo(x0, CH / 2); pasta.closePath();
@@ -92,7 +95,7 @@ export function corpoDoLivro(render) {
   const eixo = new T.CatmullRomCurve3([[.012, -ALT / 2 + .08, .03], [.016, -ALT / 2 - .01, .034], [.03, -CH / 2 + .03, .022], [.05, -CH / 2 - .012, .006], [.07, -CH / 2 - .05, -.05], [.1, -CH / 2 - .14, -.066], [.085, -CH / 2 - .25, -.058], [.12, -CH / 2 - .36, -.068]].map(p => new T.Vector3(...p))), n = 60, v = [], idx = [];
   for (let i = 0; i <= n; i++) { const t = i / n, p = eixo.getPoint(t), d = eixo.getTangent(t), l = Math.hypot(d.x, d.y) || 1, nx = -d.y / l, ny = d.x / l; for (const q of [-1, 0, 1]) v.push(p.x + nx * q * .017, p.y + ny * q * .017 + (i === n && q === 0 ? .022 : 0), p.z + (q ? 0 : .0025)); if (i < n) for (const o of [0, 1]) { const a = i * 3 + o; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); } }
   const gf = new T.BufferGeometry(); gf.setAttribute('position', new T.Float32BufferAttribute(v, 3)); gf.setIndex(idx); gf.computeVertexNormals();
-  poe(gf, mat({ color: '#6b0f22', roughness: .38, side: T.DoubleSide }, .5));
+  poe(gf, mat({ color: '#4f1420', roughness: .5, side: T.DoubleSide }, .5));
 
   return { grupo: g, env, brilho: f => { for (const [m, x] of mats) m.envMapIntensity = x * f; } };
 }

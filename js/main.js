@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id), canvas = $('cena'), calmo = matchMe
 const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // do mais bonito ao mais leve: [densidade de pixels, véus de luz, resolução da sombra]
-const NIVEIS = [[2.5, 5, 2048], [2.2, 2, 2048], [1.8, 2, 1536], [1.5, 2, 1024], [1.15, 1, 1024]];
+const NIVEIS = [[2.5, 6, 2048], [2.1, 4, 2048], [1.8, 4, 1536], [1.5, 3, 1024], [1.15, 3, 1024]];
 
 async function abre() {
   const render = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -104,6 +104,7 @@ async function abre() {
     cam.x += (foco - cam.x) * (1 - Math.exp(-dt * (cam.puxa ? 18 : f ? 9 : 4.5))); cam.recuo += ((f ? Math.sin(Math.PI * f.p) * .2 : 0) - cam.recuo) * (1 - Math.exp(-dt * 7)); chegada = Math.min(1, chegada + dt / (mao || f ? 1.2 : 6)); const torto = 1 - suave(), dist = cam.d * (1 + cam.recuo + torto * .55);
     cam.px += (cam.ax * q - cam.px) * k * .6; cam.py += (cam.ay * q - cam.py) * k * .6;
     const inc = .3 + cam.py * -.025; camera.position.set(cam.x + cam.px * .09, -Math.sin(inc) * dist, Math.cos(inc) * dist); camera.up.set(Math.sin(torto * .62), Math.cos(torto * .62), 0); camera.lookAt(cam.x + cam.px * .01 - torto * .25, torto * .18, .06);
+    lugar.lente(camera.aspect, -cam.x * .35 - cam.px * .12 + torto * .45, torto * .25 + cam.py * .08); // o reflexo corre pela tela quando a câmera se move
     render.render(cena, camera);
   };
   let muda = -1; // troca de nível só acontece com o livro parado, para nunca engasgar uma virada
