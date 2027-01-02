@@ -131,7 +131,7 @@ async function abre() {
     if (!mexe && muda >= 0) { ajusta(muda); muda = -1; } if (mexe && muda < 0 && ativo && chegada === 1) avalia(ms); ativo = mexe; ultimo = t;
     if (!calmo.matches) { lugar.tempo(t / 1000, .3 + .7 * suave()); if (mexe || quadros++ % 3 === 0) { lugar.balanco(t / 1000); sombra = Math.max(sombra, 1); } } brisa(Math.min(ms / 1000, .05)); desenha(Math.min(ms / 1000, .05));
   };
-  lugar.tempo(0); lugar.balanco(0); desenha(.016); render.setAnimationLoop(laco); document.body.classList.add('pronto');
+  lugar.tempo(0); lugar.balanco(0); livro.aquece(() => { render.shadowMap.needsUpdate = true; render.render(cena, camera); }); desenha(.016); render.setAnimationLoop(laco); document.body.classList.add('pronto');
   window.livro = { livro, chega: v => chegada = v, desenha, vira, vai, som, lugar, ajusta, get estado() { return [livro.lo, livro.hi, livro.abertura, lado, nivel].join(); }, pausa: () => render.setAnimationLoop(null), camera };
 }
 abre().catch(e => { console.error(e); $('aviso').textContent = 'Não foi possível abrir o livro: este navegador precisa de WebGL.'; });

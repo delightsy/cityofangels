@@ -54,11 +54,12 @@ function papel(verso, movel, relevo) {
   return m;
 }
 
-const onda = (t, m, l) => { const q = (t - m) / l; return Math.abs(q) < 1 ? (.5 + .5 * Math.cos(PI * q)) : 0; };
-// brisas: `sopro` só levanta o canto; `quase` ergue a folha, hesita no alto e desiste. força(t) vai de 0 a 1
+const sobe = (t, a, b) => { const q = lim((t - a) / (b - a)); return q * q * q * (q * (q * 6 - 15) + 10); };
+// brisas: `sopro` levanta e devolve; `quase` continua subindo, paira no alto e desiste. força(t) vai de 0 a 1
+// e nunca recua antes da hora: qualquer recuo no começo parece travamento
 const BRISAS = {
-  sopro: { D: 3.4, sobe: .035, curva: 1.05, forca: t => .55 * onda(t, .9, .9) + onda(t, 1.9, 1.4) },
-  quase: { D: 6.4, sobe: .1, curva: .85, forca: t => .38 * onda(t, .9, .9) + .8 * onda(t, 2.6, 1.3) + onda(t, 3.9, 1.5) + .22 * onda(t, 5.5, .8) },
+  sopro: { D: 4.4, sobe: .035, curva: 1.05, forca: t => sobe(t, 0, 2) * (1 - sobe(t, 1.9, 4.4)) },
+  quase: { D: 7, sobe: .1, curva: .85, forca: t => (.5 * sobe(t, 0, 2.2) + .5 * sobe(t, 1, 3.7)) * (1 - sobe(t, 4, 7)) },
 };
 
 class Folha {
@@ -67,7 +68,8 @@ class Folha {
     this.frente = new T.Mesh(this.geo, papel(false, movel, relevo)); this.verso = new T.Mesh(this.geo, papel(true, movel, relevo));
     this.grupo = new T.Group(); this.grupo.add(this.frente, this.verso);
     for (const m of [this.frente, this.verso]) { m.frustumCulled = false; m.receiveShadow = true; }
-    this.frente.castShadow = movel;
+    this.frente.castShadow = true; // a página parada também, para a sombra não surgir de golpe quando ela descola
+    if (!movel) for (const m of [this.frente, this.verso]) { m.material.polygonOffset = true; m.material.polygonOffsetFactor = 1; m.material.polygonOffsetUnits = 6; }
     // ângulo e velocidade por segmento, na borda de baixo [0] e na de cima [1]
     this.ang = [new Float32Array(COL), new Float32Array(COL)]; this.vel = [new Float32Array(COL), new Float32Array(COL)];
     this.desvio = new Float32Array(COL); this.p = 0; this.v = 0; this.alvo = 1; this.canto = 1; this.traj = null; this.preso = false; this.vento = null;
@@ -104,7 +106,7 @@ class Folha {
       for (let i = 0; i < COL; i++) { const r = pd.a[i]; D[i] = r + (PI - pe.a[i] - r) * this.fracao(this.p, i, b, arco) - A[i]; }
       const w = this.vento; if (w && w.f > .001) { // pressão maior na borda solta e num dos cantos, com um tremor que corre pelo papel
         const q = w.f * w.curva * (1 + (b ? -w.canto : w.canto) * .55);
-        for (let i = 0; i < COL; i++) { const u = U[i]; D[i] += w.s * q * u ** 2.2 * (1 + .2 * Math.sin(w.t * 9.5 - u * 5 + b * .9) + .1 * Math.sin(w.t * 17 - u * 8)); }
+        for (let i = 0; i < COL; i++) { const u = U[i]; D[i] += w.s * q * u ** 2.2 * (1 + w.f * (.07 * Math.sin(w.t * 4.6 - u * 4 + b * .9) + .03 * Math.sin(w.t * 8.3 - u * 6))); }
       }
       for (let i = 0; i < COL; i++) {
         const e = D[i ? i - 1 : 0], d = D[i < COL - 1 ? i + 1 : i];
@@ -183,7 +185,7 @@ class Maco {
 export class Livro {
   constructor({ paginas, textura, relevo, matBorda, aoMudar, aoPousar }) {
     this.total = paginas / 2 - 1; this.textura = textura; this.aoMudar = aoMudar; this.aoPousar = aoPousar; this.grupo = new T.Group();
-    this.dir = new Folha(relevo, false); this.esq = new Folha(relevo, false); this.dir.verso.visible = false; this.esq.frente.visible = false;
+    this.dir = new Folha(relevo, false); this.esq = new Folha(relevo, false); this.dir.verso.visible = false; this.esq.frente.visible = false; this.esq.verso.castShadow = true;
     this.macos = [new Maco(matBorda, 0), new Maco(matBorda, 1)];
     this.folhas = Array.from({ length: this.total }, () => { const f = new Folha(relevo, true); f.grupo.visible = false; f.ativa = false; this.grupo.add(f.grupo); return f; });
     this.grupo.add(this.dir.grupo, this.esq.grupo, ...this.macos.map(m => m.malha));
@@ -222,8 +224,13 @@ export class Livro {
     const i = this.folhas.indexOf(f), era = i < this.abertura ? 1 : 0, futuro = f.p + f.v * .22, alvo = peteleco ? +(peteleco > 0) : futuro > .5 ? 1 : 0;
     f.solta(alvo, this.dur * .9); if (alvo !== era) { this.abertura += alvo ? 1 : -1; this.aoMudar(this.abertura); }
   }
-  espessuras() { let s = this.lo; for (let i = this.lo; i < this.hi; i++) s += lim(this.folhas[i].p); const t = s / this.total; this.ee = .07 + .2 * t; this.ed = .27 - .2 * t; perfil(this.ed, this.pd); perfil(this.ee, this.pe); }
-  assenta() { this.espessuras(); this.macos[0].atualiza(this.ed); this.macos[1].atualiza(this.ee); this.dir.deita(this.pd, 0); this.esq.deita(this.pe, 1); this.paradas(); this.dir.oclui(null, 0); this.esq.oclui(null, 1); this.mexeu = true; }
+  espessuras() { let s = this.lo; for (let i = this.lo; i < this.hi; i++) { const f = this.folhas[i]; s += f.vento && !f.traj && !f.preso ? f.vento.lado : lim(f.p); } const t = s / this.total; this.ee = .07 + .2 * t; this.ed = .27 - .2 * t; perfil(this.ed, this.pd); perfil(this.ee, this.pe); }
+  // desenha todas as folhas uma vez antes de o livro aparecer, para nada ser preparado no meio de um movimento
+  aquece(desenha) {
+    this.folhas.forEach((f, i) => { f.comeca(0, this.pd); f.forma(this.ed, this.ee, .003); this.poe(f.frente, 2 * i + 1); this.poe(f.verso, 2 * i + 2); f.grupo.visible = true; });
+    desenha(); for (const f of this.folhas) f.grupo.visible = false; this.mexeu = true;
+  }
+  assenta() { this.espessuras(); this.visto = this.ed; this.macos[0].atualiza(this.ed); this.macos[1].atualiza(this.ee); this.dir.deita(this.pd, 0); this.esq.deita(this.pe, 1); this.paradas(); this.dir.oclui(null, 0); this.esq.oclui(null, 1); this.mexeu = true; }
   quadro(dt) {
     if (this.fila.length && (this.espera -= dt) <= 0) { const n = this.fila.length; this.passa(this.fila.shift(), 1, 1.05); this.espera = n > 1 ? .11 : 0; }
     if (this.hi <= this.lo) return;
@@ -233,8 +240,9 @@ export class Livro {
       at.forEach((f, i) => { f.venta(PASSO); if (f.preso) { const a = f.p; f.p += (f.mao - f.p) * (1 - Math.exp(-PASSO * 22)); f.v += ((f.p - a) / PASSO - f.v) * .06; } else f.conduz(PASSO); f.simula(this.pd, this.pe, at[i - 1]); }); }
     at.forEach((f, i) => { if (f.traj && (antes[i] - .9) * (f.p - .9) < 0 && f.alvo || f.traj && (antes[i] - .1) * (f.p - .1) < 0 && !f.alvo) this.aoPousar(f); });
     for (const f of at) { const c = 1 - Math.min(1, Math.sin(PI * f.p) * 1.25 + (f.vento?.f || 0) * .3); for (const m of [f.frente, f.verso]) m.material.userData.calma.value = c; }
-    at.forEach((f, i) => f.forma(this.ed, this.ee, .003 + .002 * (f.p < .5 ? at.length - i : i + 1)));
-    this.macos[0].atualiza(this.ed); this.macos[1].atualiza(this.ee); this.dir.deita(this.pd, 0); this.esq.deita(this.pe, 1);
+    // a folga entre as folhas cresce junto com o movimento: descolar e assentar não têm degrau
+    at.forEach((f, i) => f.forma(this.ed, this.ee, (.003 + .002 * (f.p < .5 ? at.length - i : i + 1)) * (at.length > 1 ? 1 : lim(Math.max(f.vento?.f || 0, Math.sin(PI * lim(f.p))) * 6))));
+    if (this.visto !== this.ed) { this.visto = this.ed; this.macos[0].atualiza(this.ed); this.macos[1].atualiza(this.ee); this.dir.deita(this.pd, 0); this.esq.deita(this.pe, 1); }
     this.esq.oclui(at[0], 1); this.dir.oclui(at[at.length - 1], 0); this.mexeu = true;
     const some = f => { f.ativa = false; f.grupo.visible = false; };
     let fim = false;
