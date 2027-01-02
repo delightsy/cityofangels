@@ -57,8 +57,8 @@ function papel(verso, movel, relevo) {
 const onda = (t, m, l) => { const q = (t - m) / l; return Math.abs(q) < 1 ? (.5 + .5 * Math.cos(PI * q)) : 0; };
 // brisas: `sopro` só levanta o canto; `quase` ergue a folha, hesita no alto e desiste. força(t) vai de 0 a 1
 const BRISAS = {
-  sopro: { D: 3.4, sobe: 0, curva: .78, forca: t => .55 * onda(t, .9, .9) + onda(t, 1.9, 1.4) },
-  quase: { D: 6.4, sobe: .055, curva: .62, forca: t => .38 * onda(t, .9, .9) + .8 * onda(t, 2.6, 1.3) + onda(t, 3.9, 1.5) + .22 * onda(t, 5.5, .8) },
+  sopro: { D: 3.4, sobe: .035, curva: 1.05, forca: t => .55 * onda(t, .9, .9) + onda(t, 1.9, 1.4) },
+  quase: { D: 6.4, sobe: .1, curva: .85, forca: t => .38 * onda(t, .9, .9) + .8 * onda(t, 2.6, 1.3) + onda(t, 3.9, 1.5) + .22 * onda(t, 5.5, .8) },
 };
 
 class Folha {

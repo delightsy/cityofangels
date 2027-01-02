@@ -31,3 +31,7 @@ A projeção segue a física: parede de janelas separadas por pedra escura, raio
 ## Brisa
 
 Sopros leves mexem a folha quando o livro está parado (`BRISAS` em `js/livro.js`, ritmo em `js/main.js`); de vez em quando um quase vira a folha, mas nunca vira. A mão de quem lê sempre vence a brisa.
+
+## Versão dos arquivos
+
+A cada mudança publicada em `js/`, trocar o número `?v=` em todo o `index.html` (importmap e script), para o celular não misturar arquivos antigos e novos.

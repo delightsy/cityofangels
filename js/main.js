@@ -117,13 +117,13 @@ async function abre() {
     medida.antes = m; muda = nivel + 1;
   };
   // brisa: sopros leves de vez em quando e, mais raro, um que quase vira a folha. Nunca vira.
-  let proximo = 3, sopros = 0; // segundos de sossego até o próximo
+  let proximo = 1.5, sopros = 0; // segundos de sossego até o próximo
   const brisa = dt => {
-    if (calmo.matches || chegada < 1 || mao || livro.movendo) { if (mao || livro.noAr) proximo = Math.max(proximo, 5); return; }
+    if (calmo.matches || chegada < 1 || mao || livro.movendo) { if (mao || livro.noAr) proximo = Math.max(proximo, 3.5); return; }
     if ((proximo -= dt) > 0) return;
-    const quase = ++sopros % 4 === 3, lados = retrato ? [+(lado < 0)] : Math.random() < .5 ? [0, 1] : [1, 0];
-    for (const l of lados) if (livro.sopra(quase ? 'quase' : 'sopro', l, .7 + Math.random() * .3, Math.random() < .7 ? 1 : -.8)) break;
-    proximo = 6 + Math.random() * 9;
+    const quase = ++sopros % 3 === 1, lados = retrato ? [+(lado < 0)] : Math.random() < .5 ? [0, 1] : [1, 0];
+    for (const l of lados) if (livro.sopra(quase ? 'quase' : 'sopro', l, .85 + Math.random() * .15, Math.random() < .7 ? 1 : -.8)) break;
+    proximo = 4 + Math.random() * 6;
   };
   let ativo = false;
   const laco = t => {
