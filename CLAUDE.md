@@ -19,3 +19,7 @@ Quase todo mundo abre o site no celular, em pé. Toda decisão parte daí; o com
 ## Vitrais
 
 `vitrais/*.jpg` são imagens originais geradas por IA (SDXL 1.0, via AI Horde), projetadas como luz por `js/vitral.js`. Cada janela tem uma cena religiosa e uma paleta diferentes; nunca repetir o mesmo desenho só trocando as cores, nem usar desenho chapado.
+
+## Corpo do livro
+
+Metal sempre prateado, nunca dourado. Capa e forro lisos, sem estampa. Nada de textura rachada ou granulada à vista. O vitral do fundo precisa encher a tela toda, também na abertura inclinada.

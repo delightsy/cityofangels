@@ -1,61 +1,40 @@
-// Um lugar que não se mostra: pedra que some no escuro, capa do livro, luz de janela e poeira.
+// Um lugar que não se mostra: superfície lisa no escuro, luz de vitral e poeira.
 import * as T from '../vendor/three.module.min.js';
 import { sorteio, manchas } from './paginas.js';
 import { vitral } from './vitral.js';
-import { LARG, ALT } from './livro.js';
+import { corpoDoLivro } from './corpo.js';
 
 const tela = (w, h, f) => { const t = Object.assign(document.createElement('canvas'), { width: w, height: h }); f(t.getContext('2d'), w, h); return t; };
 const tex = (t, cor = true) => { const x = new T.CanvasTexture(t); if (cor) x.colorSpace = T.SRGBColorSpace; x.wrapS = x.wrapT = T.RepeatWrapping; x.anisotropy = 8; return x; };
 
 export const relevoPapel = () => tex(tela(512, 512, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); manchas(c, w, h, sorteio(3), [255, 255, 255], [7, 30, 120, 300], .2); manchas(c, w, h, sorteio(4), [0, 0, 0], [9, 50, 200], .2); }), false);
-export const bordaFolhas = () => tex(tela(64, 512, (c, w, h) => { const r = sorteio(9); for (let y = 0; y < h; y++) { const v = r(); c.fillStyle = `hsl(${32 + r() * 6} ${34 + r() * 10}% ${v > .72 ? 26 + r() * 14 : 52 + r() * 20}%)`; c.fillRect(0, y, w, 1); } }));
+export const bordaFolhas = () => tex(tela(256, 1024, (c, w, h) => { const r = sorteio(9); // folhas finas, com leves irregularidades ao longo da borda
+  for (let y = 0; y < h; y += 2) { const v = r(); c.fillStyle = `hsl(${34 + r() * 5} ${26 + r() * 8}% ${v > .8 ? 34 + r() * 10 : 58 + r() * 15}%)`; c.fillRect(0, y, w, 2); }
+  for (let i = 0; i < 260; i++) { c.fillStyle = r() > .5 ? '#3a261455' : '#fff3d844'; c.fillRect(r() * w, (r() * h / 2 | 0) * 2, 20 + r() * 120, 2); } }));
 
+export const ABERTURA = .6; // meio ângulo da luz; `vitral.js` desenha na mesma escala
 export function montaCenario(cena, render, vitrais) {
-  // ambiente para os reflexos do latão
-  const amb = new T.Scene(); amb.background = new T.Color('#160a08');
-  for (const [x, y, z, s, k] of [[-4, 3, 4, 3, '#ffd9a0'], [4, 2, 3, 1.4, '#a8502a'], [0, -4, 3, 1.6, '#553018']]) { const m = new T.Mesh(new T.SphereGeometry(s, 12, 8), new T.MeshBasicMaterial({ color: new T.Color(k).multiplyScalar(3) })); m.position.set(x, y, z); amb.add(m); }
-  const pm = new T.PMREMGenerator(render), env = pm.fromScene(amb, .03).texture;
+  const corpo = corpoDoLivro(render), env = corpo.env; cena.add(corpo.grupo);
 
   // superfície lisa e polida, sem textura: só a luz a desenha, e ela se apaga para longe do livro
   const liso = new T.MeshPhysicalMaterial({ color: '#a89aa4', roughness: .46, specularIntensity: .6, envMap: env, envMapIntensity: .1, dithering: true });
   liso.onBeforeCompile = m => {
     m.vertexShader = m.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLonge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLonge=position.xy;');
-    m.fragmentShader = m.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLonge;').replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=.16;').replace('#include <opaque_fragment>', 'outgoingLight*=1.-smoothstep(1.,2.7,length(vLonge*vec2(.85,1.)));\n#include <opaque_fragment>');
+    m.fragmentShader = m.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLonge;').replace('#include <lights_fragment_begin>', T.ShaderChunk.lights_fragment_begin.replace('spotLightShadow.shadowIntensity', '.45')) // a sombra do livro não apaga o vitral do fundo
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=.16;').replace('#include <opaque_fragment>', 'outgoingLight*=1.-smoothstep(1.5,4.4,length(vLonge*vec2(.85,1.)));\n#include <opaque_fragment>');
   };
   const base = new T.Mesh(new T.PlaneGeometry(14, 14), liso); base.position.z = -.075; base.receiveShadow = true; cena.add(base);
 
-  // couro quase preto, de grão fino e regular
-  const graoT = tela(512, 512, (c, w, h) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); manchas(c, w, h, sorteio(5), [0, 0, 0], [256, 512], .3); manchas(c, w, h, sorteio(6), [255, 255, 255], [300], .25); });
-  const graoB = tex(graoT, false); graoB.repeat.set(2, 2);
-  const couro = new T.MeshPhysicalMaterial({ color: '#371a14', bumpMap: graoB, bumpScale: .5, roughness: .55, specularIntensity: .35, envMap: env, envMapIntensity: .25, dithering: true });
-  const M = .085, cw = LARG + M, ch = ALT + M * 2, E = .055;
-  for (const s of [1, -1]) { const t = new T.Mesh(new T.BoxGeometry(cw, ch, E), couro); t.position.set(s * cw / 2, 0, -E / 2 - .004); t.castShadow = t.receiveShadow = true; cena.add(t); }
-
-  const ouro = '#fff', R = 512, tam = .36, px = R / tam;
-  const cantoT = tela(R, R, c => {
-    c.strokeStyle = c.fillStyle = ouro; const m = M * px; c.lineWidth = 11; c.lineJoin = 'round'; c.beginPath(); c.moveTo(R - 20, 8); c.lineTo(8, 8); c.lineTo(8, R - 20); c.stroke(); c.lineWidth = 7; c.beginPath(); c.moveTo(R - 20, m - 10); c.lineTo(m - 10, m - 10); c.lineTo(m - 10, R - 20); c.stroke();
-    for (let k = 0; k < 2; k++) { c.save(); if (k) c.transform(0, 1, 1, 0, 0, 0); for (let i = 0; i < 6; i++) { const x = m * .5 + i * 76 + 20, y = m * .5, d = i % 2 ? 1 : -1; c.lineWidth = 9; c.beginPath(); for (let q = 0; q <= 30; q++) { const a = q / 30 * 8.4, r = 36 * (1 - q / 34); c[q ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + d * Math.sin(a) * r); } c.stroke(); c.beginPath(); c.arc(x + 38, y - d * 20, 9, 0, 7); c.fill(); } c.beginPath(); c.arc(R - 18, m * .46, 18, 0, 7); c.fill(); c.restore(); }
-    c.beginPath(); c.arc(m * .48, m * .48, 44, 0, 7); c.fill();
-  });
-  const tiraT = tela(1024, 256, c => { c.strokeStyle = c.fillStyle = ouro; c.translate(512, 0); for (const s of [1, -1]) { c.save(); c.scale(s, 1); c.lineWidth = 16; c.beginPath(); c.moveTo(0, 14); c.lineTo(440, 14); c.moveTo(0, 240); c.lineTo(440, 240); c.stroke(); for (let i = 0; i < 4; i++) { const d = i % 2 ? 1 : -1; c.lineWidth = 17; c.beginPath(); for (let q = 0; q <= 30; q++) { const a = q / 30 * 8.4, r = 78 * (1 - q / 34); c[q ? 'lineTo' : 'moveTo'](95 + i * 105 + Math.cos(a) * r, 128 + d * Math.sin(a) * r); } c.stroke(); } c.beginPath(); c.arc(470, 128, 26, 0, 7); c.fill(); c.restore(); } c.beginPath(); c.arc(0, 128, 56, 0, 7); c.fill(); });
-  const metal = t => { const a = tex(t, false); return [0, 1, 2, 3, 4].map(i => new T.MeshStandardMaterial({ color: i > 3 ? '#c9a05a' : '#6b4a20', alphaMap: a, map: null, alphaTest: .5, alphaToCoverage: true, metalness: .95, roughness: .48, envMap: env, envMapIntensity: 1.1, side: T.DoubleSide })); };
-  // alphaMap lê o canal verde: as telas precisam de fundo preto
-  for (const t of [cantoT, tiraT]) { const c = t.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#000'; c.fillRect(0, 0, t.width, t.height); }
-  const mc = metal(cantoT), mt = metal(tiraT), gc = new T.PlaneGeometry(tam, tam), gt = new T.PlaneGeometry(.34, M * .98);
-  for (let i = 0; i < 5; i++) {
-    for (const sx of [1, -1]) for (const sy of [1, -1]) { const m = new T.Mesh(gc, mc[i]); m.scale.set(-sx, sy, 1); m.position.set(sx * (cw - tam / 2), sy * (ch / 2 - tam / 2), -.002 + i * .0022); m.receiveShadow = true; cena.add(m); }
-    for (const sy of [1, -1]) { const m = new T.Mesh(gt, mt[i]); m.position.set(0, sy * (ch / 2 - M / 2), -.002 + i * .0022); cena.add(m); }
-  }
   // luz: a janela se projeta sobre tudo, inclusive sobre a folha no ar
   cena.add(new T.HemisphereLight('#b8a794', '#2a1d18', .6));
-  const janela = new T.CanvasTexture(vitral(vitrais)); janela.colorSpace = T.SRGBColorSpace; janela.minFilter = T.LinearFilter; janela.generateMipmaps = false;
-  const sol = new T.SpotLight('#ffe2b8', 78, 0, .46, .85, 2); sol.position.set(-2.5, 1.9, 3.5); sol.map = janela; sol.castShadow = true;
+  const janela = new T.CanvasTexture(vitral(vitrais, Math.tan(.46) / Math.tan(ABERTURA))); janela.colorSpace = T.SRGBColorSpace; janela.minFilter = T.LinearFilter; janela.generateMipmaps = false;
+  const sol = new T.SpotLight('#ffe2b8', 78, 0, ABERTURA, .6, 2); sol.position.set(-2.5, 1.9, 3.5); sol.map = janela; sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048); sol.shadow.camera.near = 2; sol.shadow.camera.far = 8; sol.shadow.bias = -.0006; sol.shadow.normalBias = .012; sol.shadow.radius = 5; cena.add(sol, sol.target);
 
   // ar: véus finos que recebem a mesma janela e desenham os feixes
   const uni = { janela: { value: janela }, luz: { value: sol.shadow.matrix }, t: { value: 0 }, px: { value: 1000 }, veu: { value: .017 }, forca: { value: 1 } };
   const RAIO = `uniform sampler2D janela;uniform mat4 luz;uniform float t,forca;
-    vec3 raio(vec3 p){vec4 q=luz*vec4(p,1.);vec2 u=q.xy/q.w;float d=length(u-.5)*2.;return texture2D(janela,clamp(u,0.,1.)).rgb*(1.-smoothstep(.35,1.,d))*forca;}`;
+    vec3 raio(vec3 p){vec4 q=luz*vec4(p,1.);vec2 u=q.xy/q.w;float d=length(u-.5)*2.;return texture2D(janela,clamp(u,0.,1.)).rgb*(1.-smoothstep(.6,1.,d))*forca;}`;
   const ar = new T.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: `varying vec3 w;uniform float veu;${RAIO}
@@ -79,7 +58,8 @@ export function montaCenario(cena, render, vitrais) {
   po.frustumCulled = false; po.renderOrder = 6; cena.add(po);
 
   return { // a claridade respira e a janela se desloca bem devagar
-    tempo(t, luz = 1) { uni.t.value = t; uni.forca.value = luz * (.86 + .09 * Math.sin(t * .21) + .05 * Math.sin(t * .53 + 1)); sol.intensity = 105 * uni.forca.value; },
+    env,
+    tempo(t, luz = 1) { uni.t.value = t; uni.forca.value = luz * (.86 + .09 * Math.sin(t * .21) + .05 * Math.sin(t * .53 + 1)); sol.intensity = 105 * uni.forca.value; corpo.brilho(luz); },
     balanco(t) { sol.target.position.set(Math.sin(t * .05) * .13, Math.sin(t * .037 + 1) * .07, 0); sol.updateMatrixWorld(); sol.target.updateMatrixWorld(); },
     qualidade(camadas, sombra) { // menos véus, cada um mais denso: mesmo clima com menos trabalho
       veus.forEach((v, i) => { v.visible = i < camadas; v.position.z = .45 + i * 1.62 / Math.max(camadas - 1, 1); }); uni.veu.value = .2 / camadas;

@@ -45,11 +45,10 @@ function canto(c, x, y, sx, sy, s, cor) {
   c.beginPath(); c.arc(12, 12, 7, 0, TAU); c.fill(); c.restore();
 }
 function cantos(c, m = 62, s = .86) { for (const [x, y, a, b] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) canto(c, x, y, a, b, s, '#96552b'); }
-const guarda = { desenha(c) { // papel de guarda
-  c.fillStyle = '#4a1512'; c.fillRect(0, 0, W, H); manchas(c, W, H, sorteio(7), [10, 2, 2], [5, 14, 60, 200], .3);
-  c.strokeStyle = c.fillStyle = '#b07a3c'; c.globalAlpha = .55; c.lineWidth = 3;
-  for (let j = 0; j < 11; j++) for (let i = 0; i < 8; i++) { const x = 95 + i * 150, y = 106 + j * 150; if ((i + j) % 2) { for (let k = 0; k < 8; k++) folha(c, x, y, k / 8 * TAU, k % 2 ? 24 : 40); } else for (const s of [1, -1]) for (const q of [1, -1]) espiral(c, x + s * 27, y + q * 27, 25, q > 0 ? -1.57 : 1.57, 1.4, s * q); }
-  c.globalAlpha = 1; c.lineWidth = 6; c.strokeRect(40, 40, W - 80, H - 80); c.lineWidth = 2; c.strokeRect(54, 54, W - 108, H - 108);
+const guarda = { desenha(c) { // forro da capa: veludo liso e escuro, com um filete de prata
+  const r = sorteio(7); c.fillStyle = '#7a2740'; c.fillRect(0, 0, W, H); manchas(c, W, H, r, [30, 6, 16], [3, 6], .3); manchas(c, W, H, r, [120, 50, 70], [620], .07);
+  const g = c.createRadialGradient(W / 2, H / 2, H * .1, W / 2, H / 2, H * .62); g.addColorStop(0, '#a03c5830'); g.addColorStop(1, '#1c060d99'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.strokeStyle = '#c3c8d2'; c.globalAlpha = .8; c.lineWidth = 5; c.strokeRect(70, 70, W - 140, H - 140); c.globalAlpha = .45; c.lineWidth = 2; c.strokeRect(86, 86, W - 172, H - 172); c.globalAlpha = 1;
 } };
 // Cada página nova entra aqui como { nome, desenha(c) }; null é uma página em branco.
 // pares = página esquerda, ímpares = página direita

@@ -16,6 +16,7 @@ Não há etapa de build. Para ver localmente, sirva a pasta e abra `http://local
 - `js/paginas.js`: papel, ornamentos e a lista de páginas (hoje em branco)
 - `js/livro.js`: física da virada (`dur` é a duração, `fracao` é a curva da folha)
 - `js/cenario.js`: capa, metais, luz do vitral, feixes de luz e poeira
+- `js/corpo.js`: o corpo do livro em 3D (couro, prata, granadas, fita)
 - `js/vitral.js` e `vitrais/`: as cenas dos vitrais projetados como luz
 - `js/som.js`: som do papel e trilha, gerados no navegador
 

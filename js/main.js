@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id), canvas = $('cena'), calmo = matchMe
 const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // do mais bonito ao mais leve: [densidade de pixels, véus de luz, resolução da sombra]
-const NIVEIS = [[2, 7, 2048], [2, 4, 2048], [1.6, 3, 1536], [1.25, 2, 1024], [1, 2, 1024]];
+const NIVEIS = [[2.5, 5, 2048], [2.2, 2, 2048], [1.8, 2, 1536], [1.5, 2, 1024], [1.15, 1, 1024]];
 
 async function abre() {
   const render = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -28,7 +28,7 @@ async function abre() {
   const som = new Som();
   const mudou = n => { $('leitura').textContent = `Abertura ${n + 1} de ${paginas.length / 2}`; };
   let livro, retrato = false, lado = 1; // em tela estreita, a câmera lê uma página por vez
-  livro = new Livro({ paginas: paginas.length, textura, relevo: relevoPapel(), matBorda: new T.MeshStandardMaterial({ map: bordaFolhas(), roughness: .9, side: T.DoubleSide }), aoMudar: mudou, aoPousar: () => som.pousa() });
+  livro = new Livro({ paginas: paginas.length, textura, relevo: relevoPapel(), matBorda: new T.MeshStandardMaterial({ map: bordaFolhas(), color: '#ffdcae', roughness: .8, envMap: lugar.env, envMapIntensity: .42, side: T.DoubleSide }), aoMudar: mudou, aoPousar: () => som.pousa() });
   cena.add(livro.grupo);
 
   let nivel = matchMedia('(pointer:coarse)').matches ? 1 : 0;
@@ -36,7 +36,7 @@ async function abre() {
   const mede = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     render.setPixelRatio(Math.min(devicePixelRatio, NIVEIS[nivel][0])); render.setSize(w, h, false); camera.aspect = w / h; retrato = w / h < .85; camera.updateProjectionMatrix();
-    const t = 2 * Math.tan(camera.fov * Math.PI / 360); cam.d = Math.max((retrato ? 1.12 : 2.42) / (t * camera.aspect), (retrato ? 1.7 : 1.76) / t) + .15; cam.x = retrato ? lado * .5 : 0;
+    const t = 2 * Math.tan(camera.fov * Math.PI / 360); cam.d = Math.max((retrato ? 1.16 : 2.44) / (t * camera.aspect), (retrato ? 1.72 : 1.78) / t) + .15; cam.x = retrato ? lado * .5 : 0;
     lugar.escala(h * render.getPixelRatio() / t);
   };
   const ajusta = n => { nivel = n; lugar.qualidade(NIVEIS[n][1], NIVEIS[n][2]); mede(); livro.mexeu = true; };
@@ -106,20 +106,20 @@ async function abre() {
     const inc = .3 + cam.py * -.025; camera.position.set(cam.x + cam.px * .09, -Math.sin(inc) * dist, Math.cos(inc) * dist); camera.up.set(Math.sin(torto * .62), Math.cos(torto * .62), 0); camera.lookAt(cam.x + cam.px * .01 - torto * .25, torto * .18, .06);
     render.render(cena, camera);
   };
-  // em repouso bastam 30 quadros por segundo; com a folha no ar, todos os que o aparelho der
+  let muda = -1; // troca de nível só acontece com o livro parado, para nunca engasgar uma virada
   const medida = { soma: 0, n: 0, antes: 0, fim: false };
   const avalia = ms => { // se as viradas estiverem pesadas, desce um nível; se descer não ajudar, volta
     if (medida.fim || ms > 250) return; medida.soma += ms; if (++medida.n < 45) return;
     const m = medida.soma / medida.n; medida.soma = medida.n = 0;
-    if (medida.antes && m > medida.antes * .92) { medida.fim = true; return ajusta(nivel - 1); }
+    if (medida.antes && m > medida.antes * .92) { medida.fim = true; muda = nivel - 1; return; }
     if (m < 21 || nivel === NIVEIS.length - 1) { medida.fim = m >= 21; medida.antes = 0; return; }
-    medida.antes = m; ajusta(nivel + 1);
+    medida.antes = m; muda = nivel + 1;
   };
   let ativo = false;
   const laco = t => {
     const ms = t - ultimo, mexe = chegada < 1 || livro.movendo || !!mao || Math.abs(cam.x - (retrato ? lado * .5 : 0)) > .002;
-    if (!mexe && ms < 30) return; if (mexe && ativo && chegada === 1) avalia(ms); ativo = mexe; ultimo = t;
-    if (!calmo.matches) { lugar.tempo(t / 1000, .3 + .7 * suave()); if (mexe || quadros++ % 2 === 0) { lugar.balanco(t / 1000); sombra = Math.max(sombra, 1); } } desenha(Math.min(ms / 1000, .05));
+    if (!mexe && muda >= 0) { ajusta(muda); muda = -1; } if (mexe && muda < 0 && ativo && chegada === 1) avalia(ms); ativo = mexe; ultimo = t;
+    if (!calmo.matches) { lugar.tempo(t / 1000, .3 + .7 * suave()); if (mexe || quadros++ % 3 === 0) { lugar.balanco(t / 1000); sombra = Math.max(sombra, 1); } } desenha(Math.min(ms / 1000, .05));
   };
   lugar.tempo(0); lugar.balanco(0); desenha(.016); render.setAnimationLoop(laco); document.body.classList.add('pronto');
   window.livro = { livro, chega: v => chegada = v, desenha, vira, vai, som, lugar, ajusta, get estado() { return [livro.lo, livro.hi, livro.abertura, lado, nivel].join(); }, pausa: () => render.setAnimationLoop(null), camera };
